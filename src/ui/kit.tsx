@@ -1,0 +1,129 @@
+// The single set of UI parts every screen is built from.
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import data from "../game/original.json";
+import { sfx } from "../game/audio";
+import { tokenize } from "../game/words";
+import { drawCharacter, type Dir } from "../game/render";
+import type { Look } from "../game/cosmetics";
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+export function Art({ rows, n = 1, className }: { rows: string[]; n?: number; className?: string }) {
+  const w = rows[0].length;
+  const size = (v: number) => `calc(var(--u) * ${v * n})`;
+  return (
+    <svg className={cx("art", className)} style={{ width: size(w), height: size(rows.length) }} viewBox={`0 0 ${w} ${rows.length}`} shapeRendering="crispEdges" aria-hidden>
+      <path fill="currentColor" d={rows.map((r, y) => [...r].map((c, x) => (c === "X" || c === "O" ? `M${x} ${y}h1v1h-1z` : "")).join("")).join("")} />
+    </svg>
+  );
+}
+
+const ICONS: Record<string, string[]> = {
+  ...(data.ui as Record<string, string[]>),
+  home: ["...XX...", "..XXXX..", ".XXXXXX.", "XXXXXXXX", ".XXXXXX.", ".XX..XX.", ".XX..XX.", "........"],
+  hat: ["........", "..XXXX..", "..XXXX..", "..XXXX..", "..X..X..", "XXXXXXXX", "........", "........"],
+  key: ["XXXXXXXX", "X......X", "X.X.X.XX", "XX.X.X.X", "X.XXXX.X", "X......X", "XXXXXXXX", "........"],
+  pen: [".....XX.", "....XXXX", "...XXXX.", "..XXXX..", ".XXXX...", "XXXX....", "XXX.....", "XX......"],
+};
+export const Icon = ({ name, n }: { name: string; n?: number }) => <Art rows={ICONS[name]} n={n} />;
+
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { silent?: boolean; on?: boolean; big?: boolean; mini?: boolean };
+export function Btn({ silent, on, big, mini, className, onClick, children, ...rest }: BtnProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      {...rest}
+      className={cx("px-btn", on && "is-on", big && "big", mini && "mini", className)}
+      onClick={(e) => {
+        if (!silent) sfx.click();
+        onClick?.(e);
+      }}
+    >
+      <span className="px-face">{children}</span>
+    </button>
+  );
+}
+
+export function Window({ title, onClose, children, wide, className }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
+  return (
+    <div className="veil" onPointerDown={(e) => e.target === e.currentTarget && (sfx.down(), onClose())}>
+      <div className={cx("window", wide && "wide", className)} role="dialog" aria-modal="true">
+        <div className="window-bar">
+          <h2>{title}</h2>
+          <Btn mini aria-label="Close" onClick={onClose}>
+            <Icon name="close" />
+          </Btn>
+        </div>
+        <div className="window-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Text whose words can each be picked up. */
+export function Words({ text, id, picked, onPick }: { text: string; id: string; picked: string | null; onPick: (id: string, value: string) => void }) {
+  return (
+    <div className="words">
+      {tokenize(text).map((t, i) => {
+        const key = `${id}:${i}`;
+        return (
+          <button type="button" key={key} className={cx("word", picked === key && "picked")} aria-pressed={picked === key} onClick={() => { sfx.click(); onPick(key, t.value); }}>
+            {t.show}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Slider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  const set = (v: number) => {
+    const n = Math.max(0, Math.min(10, v));
+    if (n !== value) {
+      sfx.slide(n / 10);
+      onChange(n);
+    }
+  };
+  const at = (e: React.PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    set(Math.round(((e.clientX - r.left) / r.width) * 10));
+  };
+  return (
+    <div
+      className="px-slider"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={10}
+      aria-valuenow={value}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at(e); }}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && at(e)}
+      onKeyDown={(e) => {
+        const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
+        if (d) { e.preventDefault(); e.stopPropagation(); set(value + d); }
+      }}
+    >
+      {Array.from({ length: 10 }, (_, i) => <i key={i} className={i < value ? "full" : ""} />)}
+    </div>
+  );
+}
+
+export function CharacterView({ look, dir = "down", walking = false, n = 4 }: { look: Look; dir?: Dir; walking?: boolean; n?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, 24, 30);
+      const frame = walking ? [1, 0, 2, 0][Math.floor(t / 160) % 4] : 0;
+      drawCharacter(g, 4, 8, dir, frame, !walking && Math.floor(t / 600) % 2 ? 1 : 0, look);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [look, dir, walking]);
+  return <canvas ref={ref} width={24} height={30} className="pixelated" style={{ width: `calc(var(--u) * ${24 * n})`, height: `calc(var(--u) * ${30 * n})` }} />;
+}

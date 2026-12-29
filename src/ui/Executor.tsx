@@ -1,193 +1,186 @@
-import { useState, type PointerEvent as RPointerEvent } from "react";
-import { sfx } from "../game/audio";
-import { NAMES, translate, type Key, type Lang, type Msg } from "../game/i18n";
-import { SPRITE_ART } from "../game/icons";
-import { MODULE_NAMES, type ModuleName } from "../game/modules";
-import type { Dir } from "../game/world";
-import { Art, Btn, Icon, Scroll, cx, startDrag, wasDragged } from "./pixel";
-import { unit } from "./scale";
+import { useRef, useState } from "react";
+import data from "../game/original.json";
+import { spriteName, translate, type Lang } from "../game/i18n";
+import type { Dir } from "../game/render";
+import { Art, Btn, Icon, cx } from "./kit";
+import { justDragged, startDrag, unit, type Point } from "./drag";
 
-export interface Block {
-  id: number;
-  name: ModuleName;
-  /** only used by the Mover */
-  dir: Dir;
-  /** what this block last reported */
-  out: Msg | null;
-}
+export const SPRITES = ["Mover", "Feeler", "Looker", "Rememberer", "Retriever", "Forgetter", "Adder", "Subtractor", "Multiplier", "Divider", "Answerer", "Knocker", "Kicker"];
+const icons = data.icons as Record<string, string[]>;
 
-interface Props {
+export type Step = { id: number; name: string; dir: Dir; out: ((lang: Lang) => string) | null };
+
+type Props = {
   lang: Lang;
-  script: Block[];
-  appended: number;
+  script: Step[];
   current: number | null;
   running: boolean;
-  busy: ModuleName | null;
-  on: { Mover: boolean; Feeler: boolean };
-  say: (block: Block) => string | null;
-  onUse: (name: ModuleName) => void;
-  onAdd: (name: ModuleName, index?: number) => void;
-  onMove: (id: number, index: number) => void;
+  busy: string | null;
+  on: Record<string, boolean>;
+  say: (s: Step) => string | null;
+  onUse: (name: string) => void;
+  onAdd: (name: string, at?: number) => void;
+  onMove: (id: number, at: number) => void;
   onRemove: (id: number) => void;
   onTurn: (id: number) => void;
   onUseBlock: (id: number) => void;
   onRun: () => void;
   onStop: () => void;
   onClear: () => void;
-  onHalt: (name: "Mover" | "Feeler") => void;
-  onKeep: () => void;
-  onHover: (over: boolean) => void;
+  onHalt: (name: string) => void;
+};
+
+function ghostBlock(name: string, label: string, width: number) {
+  const icon = document.querySelector(`[data-icon="${name}"]`)?.innerHTML ?? "";
+  const el = document.createElement("div");
+  el.className = "brick";
+  el.innerHTML = `<span class="brick-main">${icon}<span></span></span>`;
+  el.querySelector(".brick-main > span")!.textContent = label;
+  el.style.width = `${width}px`;
+  return el;
 }
 
-/** Where in the script the pointer is, or null if it is somewhere else. */
-function slotAt(x: number, y: number) {
-  const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop="script"]');
-  if (!zone) return null;
-  const view = zone.querySelector<HTMLElement>(".px-view");
-  if (view) {
-    const r = view.getBoundingClientRect();
-    if (y < r.top + 16 * unit()) view.scrollTop -= 3 * unit();
-    else if (y > r.bottom - 16 * unit()) view.scrollTop += 3 * unit();
-  }
-  return [...zone.querySelectorAll<HTMLElement>("[data-block]")].filter((el) => {
-    const r = el.getBoundingClientRect();
-    return r.top + r.height / 2 < y;
-  }).length;
-}
+export default function Executor(p: Props) {
+  const t = (k: string) => translate(p.lang, k);
+  const [gap, setGap] = useState<number | null>(null);
+  const [lifted, setLifted] = useState<number | null>(null);
+  const [fresh, setFresh] = useState<number | null>(null);
+  const [flash, setFlash] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const index = useRef<number | null>(null);
 
-export function Executor(p: Props) {
-  const t = (k: Key) => translate(p.lang, k);
-  const names = NAMES[p.lang];
-  const [dropAt, setDropAt] = useState<number | null>(null);
-  const hovering = (at: { x: number; y: number } | null) => setDropAt(at ? slotAt(at.x, at.y) : null);
+  // Which slot would the dragged block click into?
+  const find = (pt: Point, skip: number | null): { at: number; pos: Point } | null => {
+    const z = zone.current?.getBoundingClientRect();
+    if (!z || pt.x < z.left - 20 * unit || pt.x > z.right + 20 * unit || pt.y < z.top || pt.y > z.bottom) return null;
+    const view = list.current!;
+    const v = view.getBoundingClientRect();
+    if (pt.y < v.top + 16 * unit) view.scrollTop -= 3 * unit;
+    else if (pt.y > v.bottom - 16 * unit) view.scrollTop += 3 * unit;
+    const blocks = [...view.querySelectorAll<HTMLElement>("[data-step]")].filter((b) => Number(b.dataset.step) !== skip);
+    const at = blocks.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.top + r.height / 2 < pt.y;
+    }).length;
+    const a = anchor.current!.getBoundingClientRect();
+    const y = at === 0 ? a.top : blocks[at - 1].getBoundingClientRect().bottom;
+    return { at, pos: { x: a.left, y } };
+  };
 
-  const fromPalette = (e: RPointerEvent, name: ModuleName) =>
-    startDrag(
-      e,
-      names[name],
-      (to, x, y) => {
-        if (to === "script") p.onAdd(name, slotAt(x, y) ?? undefined);
-        else if (to !== "palette") p.onKeep(); // Knowledge Sprites cannot be dropped
+  const drag = (e: React.PointerEvent, name: string, step: Step | null) =>
+    startDrag(e, {
+      ghost: () => ghostBlock(name, spriteName(p.lang, name), anchor.current!.getBoundingClientRect().width),
+      start: () => step && setLifted(step.id),
+      move: (pt) => {
+        const hit = find(pt, step?.id ?? null);
+        index.current = hit?.at ?? null;
+        setGap(hit?.at ?? null);
+        return hit?.pos ?? null;
       },
-      hovering,
-    );
-
-  const fromScript = (e: RPointerEvent, b: Block) =>
-    startDrag(
-      e,
-      names[b.name],
-      (to, x, y) => {
-        if (to === "script") p.onMove(b.id, slotAt(x, y) ?? p.script.length);
-        else if (to === "palette") p.onRemove(b.id);
+      drop: (_target, pt) => {
+        const hit = find(pt, step?.id ?? null);
+        if (hit) {
+          if (step) {
+            const from = p.script.findIndex((s) => s.id === step.id);
+            p.onMove(step.id, hit.at >= from ? hit.at + 1 : hit.at);
+          } else p.onAdd(name, hit.at);
+          setFresh(hit.at);
+          setFlash((f) => f + 1);
+        } else if (step) p.onRemove(step.id);
       },
-      hovering,
-    );
+      end: () => {
+        setGap(null);
+        setLifted(null);
+      },
+    });
 
-  const marker = <li className="drop-mark" aria-hidden />;
+  const shown = p.script.filter((s) => s.id !== lifted);
+  const mark = <div key="gap" className="drop-gap" aria-hidden />;
 
   return (
     <section className="executor" aria-label={t("executor")}>
-      <h2 className="bar">{t("executor")}</h2>
+      <h2 className="title-bar">{t("executor")}</h2>
       <div className="exec-body">
-        <div className="palette" data-drop="palette">
+        <div className="palette">
           <h3 className="col-head">{t("sprites")}</h3>
-          <Scroll className="grow">
+          <div className="scroll grow">
             <div className="pal-list">
-              {MODULE_NAMES.map((n) => (
-                <div className="pal-row" key={n} onPointerEnter={() => p.onHover(true)} onPointerLeave={() => p.onHover(false)}>
+              {SPRITES.map((name) => (
+                <div className="pal-row" key={name}>
                   <button
                     type="button"
-                    className={cx("block", p.busy === n && "active", (n === "Mover" || n === "Feeler") && !p.on[n] && "off")}
-                    onPointerDown={(e) => fromPalette(e, n)}
-                    onClick={() => { if (!wasDragged()) p.onUse(n); }}
+                    className={cx("brick pal", p.busy === name && "active", (name === "Mover" || name === "Feeler") && !p.on[name] && "off")}
+                    onPointerDown={(e) => drag(e, name, null)}
+                    onClick={() => !justDragged() && p.onUse(name)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && e.shiftKey) {
-                        e.preventDefault();
-                        p.onAdd(n);
-                      }
+                      if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); p.onAdd(name); }
                     }}
                   >
-                    <Art rows={SPRITE_ART[n]} />
-                    <span>{names[n]}</span>
+                    <span className="brick-main">
+                      <span data-icon={name} className="brick-icon"><Art rows={icons[name]} /></span>
+                      <span>{spriteName(p.lang, name)}</span>
+                    </span>
                   </button>
-                  <Btn silent className="mini" aria-label={`${t("add")} ${names[n]}`} onClick={() => p.onAdd(n)}>
+                  <Btn silent mini aria-label={`${t("add")} ${spriteName(p.lang, name)}`} onClick={() => { setFresh(p.script.length); p.onAdd(name); }}>
                     <Icon name="plus" />
                   </Btn>
                 </div>
               ))}
             </div>
-          </Scroll>
+          </div>
         </div>
-
-        <div className="script" data-drop="script" aria-label={t("script")}>
+        <div className="script" data-drop="script" ref={zone}>
           <div className="script-tools">
-            <Btn silent disabled={!p.running && !p.script.length} aria-label={t(p.running ? "stop" : "run")} onClick={p.running ? p.onStop : p.onRun}>
+            <Btn silent disabled={!p.running && !p.script.length} onClick={p.running ? p.onStop : p.onRun}>
               <Icon name={p.running ? "stop" : "play"} />
               <span>{t(p.running ? "stop" : "run")}</span>
             </Btn>
             <Btn silent disabled={!p.script.length} onClick={p.onClear}>{t("clear")}</Btn>
           </div>
           <div className="daemons">
-            {(["Mover", "Feeler"] as const).filter((n) => p.on[n]).map((n) => (
+            {["Mover", "Feeler"].filter((n) => p.on[n]).map((n) => (
               <span className="chip" key={n}>
-                <Art rows={SPRITE_ART[n]} />
-                <span>{names[n]}</span>
-                <Btn silent className="mini" aria-label={`${t("stop")} ${names[n]}`} onClick={() => p.onHalt(n)}>
+                <Art rows={icons[n]} />
+                {spriteName(p.lang, n)}
+                <Btn silent mini aria-label={`${t("remove")} ${spriteName(p.lang, n)}`} onClick={() => p.onHalt(n)}>
                   <Icon name="close" />
                 </Btn>
               </span>
             ))}
           </div>
-          <Scroll className="grow" stick={p.appended}>
-            <ol className="steps">
-              {p.script.map((b, i) => (
-                <FragmentWithMark key={b.id} mark={dropAt === i ? marker : null}>
-                  <li data-block className={cx("step", p.current === b.id && "now")}>
-                    <button
-                      type="button"
-                      className="step-main"
-                      onPointerDown={(e) => fromScript(e, b)}
-                      onClick={() => { if (!wasDragged()) p.onUseBlock(b.id); }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Delete" || e.key === "Backspace") p.onRemove(b.id);
-                        else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-                          e.preventDefault();
-                          p.onMove(b.id, e.key === "ArrowUp" ? i - 1 : i + 2);
-                        }
-                      }}
-                    >
-                      <span className="step-name">
-                        <Art rows={SPRITE_ART[b.name]} />
-                        <span>{names[b.name]}</span>
+          <div className="scroll grow" ref={list}>
+            <div className="steps">
+              <div ref={anchor} className="anchor" />
+              {shown.map((s, i) => (
+                <div key={s.id} className="step-wrap">
+                  {gap === i && mark}
+                  <div
+                    data-step={s.id}
+                    key={fresh === i ? `f${flash}` : "s"}
+                    className={cx("brick step", p.current === s.id && "now", fresh === i && flash > 0 && "clicked")}
+                  >
+                    <button type="button" className="brick-main" onPointerDown={(e) => drag(e, s.name, s)} onClick={() => !justDragged() && p.onUseBlock(s.id)}>
+                      <span className="brick-icon"><Art rows={icons[s.name]} /></span>
+                      <span className="brick-text">
+                        <span>{spriteName(p.lang, s.name)}</span>
+                        {p.say(s) && <small>{p.say(s)}</small>}
                       </span>
-                      {p.say(b) && <span className="step-out">{p.say(b)}</span>}
                     </button>
-                    {b.name === "Mover" && (
-                      <Btn silent className="mini" aria-label={`${t("turnDir")} ${b.dir}`} onClick={() => { sfx.turn(); p.onTurn(b.id); }}>
-                        <Icon name={b.dir} />
-                      </Btn>
+                    {s.name === "Mover" && (
+                      <Btn mini aria-label={t("turnDir")} onClick={() => p.onTurn(s.id)}><Icon name={s.dir} /></Btn>
                     )}
-                    <Btn silent className="mini" aria-label={`${t("remove")} ${names[b.name]}`} onClick={() => p.onRemove(b.id)}>
-                      <Icon name="close" />
-                    </Btn>
-                  </li>
-                </FragmentWithMark>
+                    <Btn silent mini aria-label={t("remove")} onClick={() => p.onRemove(s.id)}><Icon name="close" /></Btn>
+                  </div>
+                </div>
               ))}
-              {dropAt === p.script.length && marker}
-              <li className="step-slot" aria-hidden />
-            </ol>
-          </Scroll>
+              {gap !== null && gap >= shown.length && mark}
+              {gap === null && <div className="step-slot">{!p.script.length && t("dragHere")}</div>}
+            </div>
+          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function FragmentWithMark({ mark, children }: { mark: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <>
-      {mark}
-      {children}
-    </>
   );
 }

@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { translate, type Lang } from "../game/i18n";
+import { sfx } from "../game/audio";
+import { Btn, Words, Window, cx } from "./kit";
+
+export const PAPER_MAX = 80;
+const KEYS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM,.'", "+-×÷=°$%()"];
+
+type Props = {
+  lang: Lang;
+  text: string;
+  picked: string | null;
+  onText: (s: string) => void;
+  onPick: (id: string, value: string) => void;
+  onTake: () => void;
+  onClose: () => void;
+  children: ReactNode;
+};
+
+export default function Typewriter(p: Props) {
+  const t = (k: string) => translate(p.lang, k);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [down, setDown] = useState("");
+  const timer = useRef(0);
+  const caps = useRef(false);
+
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+    return () => window.clearTimeout(timer.current);
+  }, []);
+
+  const change = (next: string) => {
+    next = next.replace(/\n/g, " ").slice(0, PAPER_MAX);
+    if (next === p.text) return;
+    const added = next.length > p.text.length ? next[next.length - 1] : "";
+    if (!added) sfx.space();
+    else {
+      if (added === " ") sfx.space();
+      else sfx.key();
+      if (next.length === PAPER_MAX - 6) sfx.bell();
+      flash(added.toUpperCase());
+    }
+    p.onText(next);
+  };
+  const flash = (k: string) => {
+    setDown(k);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setDown(""), 110);
+  };
+  const press = (k: string) => {
+    if (p.text.length >= PAPER_MAX) return sfx.deny();
+    change(p.text + (caps.current ? k : k.toLowerCase()));
+  };
+
+  return (
+    <Window title={t("typewriter")} onClose={p.onClose} wide className="type-window">
+      <div className="scroll grow">
+        <div className="type-desk">
+        <div className="station">
+          <p className="center-text">{t("typeHint")}</p>
+          <div className="typed-sheet">
+            <textarea
+              ref={input}
+              value={p.text}
+              rows={3}
+              maxLength={PAPER_MAX}
+              placeholder={t("typePlaceholder")}
+              aria-label={t("typewriter")}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(e) => change(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
+                if (e.key === "Escape") p.onClose();
+              }}
+            />
+            <span className="count">{p.text.length}/{PAPER_MAX}</span>
+          </div>
+          <div className="roller" />
+          <div className="keyboard">
+            {KEYS.map((row) => (
+              <div className="key-row" key={row}>
+                {[...row].map((k) => (
+                  <button type="button" tabIndex={-1} key={k} className={cx("key", down === k && "down")} onClick={() => press(k)}>{k}</button>
+                ))}
+              </div>
+            ))}
+            <div className="key-row">
+              <button type="button" className="key wide-key" onClick={() => { if (p.text) change(p.text.slice(0, -1)); }}>←</button>
+              <button type="button" className="key space-key" onClick={() => press(" ")}>␣</button>
+              <button type="button" className="key wide-key" onClick={() => { caps.current = !caps.current; setDown(caps.current ? "CAPS" : ""); sfx.tab(); }}>Aa</button>
+            </div>
+          </div>
+          <div className="row center">
+            <Btn silent disabled={!p.text.trim()} onClick={p.onTake}>{t("takePaper")}</Btn>
+            <Btn silent disabled={!p.text} onClick={() => { sfx.carriage(); p.onText(""); }}>{t("wipe")}</Btn>
+          </div>
+        </div>
+        <div className="station">
+          {p.text.trim() && (
+            <div className="paper small">
+              <p className="hint">{t("onPaper")}</p>
+              <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
+            </div>
+          )}
+          {p.children}
+        </div>
+        </div>
+      </div>
+    </Window>
+  );
+}
