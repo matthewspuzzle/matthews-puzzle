@@ -71,7 +71,6 @@ const EN = {
   keepSprite: "Knowledge Sprites cannot be dropped",
   dropped: "dropped the {0}",
   pickedUp: "picked up the {0}",
-  noExecution: "nothing yet",
 
   contents: "CONTENTS",
   firstNumber: "1ST NUMBER",
@@ -81,14 +80,31 @@ const EN = {
   openSection: "open section",
   useStep: "use step",
   back: "BACK",
-  bookHint: "swipe ↔ next entry · swipe ↕ down the page · tap a result to pick it",
-  contentsHint: "tap a number to use it as the step · ▸ opens finer steps",
   entry: "entry",
   undefined: "undefined",
   picked: "picked {0}",
+
+  run: "RUN",
+  stop: "STOP",
+  clear: "CLEAR",
+  add: "add",
+  remove: "remove",
+  turnDir: "change direction",
+  script: "Script",
+  pigeon: "QUERY PIGEON",
+  pigeonShort: "PIGEON",
+  send: "SEND",
+  question: "question",
+  flying: "flying",
+  pigeonSent: "a pigeon took off",
+  pigeonLanded: "a pigeon landed on your shoulder",
+  pigeonLost: "the pigeon came back empty",
+  pigeonDeclined: "the pigeon will not carry that",
 };
 
 export type Key = keyof typeof EN;
+/** Messages are kept as keys so they follow the language setting. */
+export type Msg = [Key, ...(string | number)[]];
 
 const ZH: Record<Key, string> = {
   title: "馬修的謎題",
@@ -158,7 +174,6 @@ const ZH: Record<Key, string> = {
   keepSprite: "知識精靈不能丟棄",
   dropped: "丟下了{0}",
   pickedUp: "撿起了{0}",
-  noExecution: "尚無紀錄",
 
   contents: "目錄",
   firstNumber: "第一個數",
@@ -168,11 +183,26 @@ const ZH: Record<Key, string> = {
   openSection: "展開章節",
   useStep: "使用間距",
   back: "返回",
-  bookHint: "左右滑動換條目 · 上下滑動翻閱 · 點選結果即可選取",
-  contentsHint: "點數字即用作間距 · ▸ 展開更細的間距",
   entry: "條目",
   undefined: "無定義",
   picked: "已選取 {0}",
+
+  run: "執行",
+  stop: "停止",
+  clear: "清除",
+  add: "加入",
+  remove: "移除",
+  turnDir: "改變方向",
+  script: "腳本",
+  pigeon: "詢問信鴿",
+  pigeonShort: "信鴿",
+  send: "放飛",
+  question: "問題",
+  flying: "飛行中",
+  pigeonSent: "信鴿起飛了",
+  pigeonLanded: "信鴿停在你肩上",
+  pigeonLost: "信鴿空手而回",
+  pigeonDeclined: "信鴿不肯傳這個",
 };
 
 export function translate(lang: Lang, key: Key, ...args: (string | number)[]) {
@@ -230,7 +260,7 @@ export const INFO: Record<Lang, Record<ModuleName, string>> = {
   },
 };
 
-export const WIKI: Record<Lang, { tab: string; body: string[] }[]> = {
+export const WIKI: Record<Lang, { tab: string; body: string[]; sprites?: boolean }[]> = {
   en: [
     { tab: "BASICS", body: [
       "You are the Mover. You can move. You do not know anything else.",
@@ -238,25 +268,42 @@ export const WIKI: Record<Lang, { tab: string; body: string[] }[]> = {
       "Find the way out.",
     ] },
     { tab: "CONTROLS", body: [
-      "WALK: arrow keys, W A S D, or the pad. You turn to face the way you press.",
-      "USE A SPRITE: tap it. The EXECUTOR keeps the record.",
-      "MARK MEMORY: tap a filled slot. The number shows the order.",
+      "WALK: swipe or tap the map, use the pad, or press the arrow keys or W A S D. You turn to face the way you go.",
+      "MARK MEMORY: tap a filled slot. The number shows the order. The message line shows what it holds.",
       "OPEN A BOOK: tap it.",
       "DROP A BOOK: drag it onto the map, press Q over it, or use DROP inside. Walk back over it to pick it up.",
       "MOVE A BOOK: drag it to an inventory slot, or back to its shelf.",
+      "DRAGGING ON TOUCH: hold for a moment, then drag.",
       "Knowledge Sprites cannot be dropped.",
       "CLOSE A WINDOW: the X, or Esc.",
+    ] },
+    { tab: "EXECUTOR", body: [
+      "Tap a Sprite on the left to use it at once.",
+      "Tap its + or drag it to the right to add it to your script. On a keyboard, Shift+Enter adds it.",
+      "RUN plays the script from top to bottom. STOP halts it. It waits while you are reading.",
+      "Drag blocks to reorder them. Drag a block back to the left, or tap its X, to remove it.",
+      "Tap a block to use just that one. Each block shows what it last reported.",
+      "A Mover block walks one step. Tap its arrow to choose the direction.",
+      "Mover and Feeler keep running. Tap the X beside them above the script to stop them.",
+    ] },
+    { tab: "PIGEONS", body: [
+      "Each level gives you 2 Query Pigeons. A question may be 50 characters long.",
+      "Ask for a fact, a sum or a unit conversion. Answers are as short as they can be, with at most 10 decimal places.",
+      "A pigeon lands on your shoulder when it is back. Tap it, or the pigeon box, to read.",
+      "Pick a piece of the answer and use the Rememberer to keep it.",
+      "Sums and conversions return quickly. Other questions can take a minute, and may be answered wrongly.",
+      "Pigeons will not carry questions that judge religion, race or social matters. A pigeon that brings nothing does not count.",
     ] },
     { tab: "BOOKS", body: [
       "The mind alone works with numbers from -20 to 20. Beyond that, open a Knowledge Book.",
       "Each entry is one second number. Its page lists first numbers from 0, without end.",
       "Swipe sideways for the next entry. Swipe up or down to travel along a page. Swipe again quickly to go faster.",
       "Hold a corner arrow to riffle through pages, faster and faster.",
-      "CONTENTS sets the step of each number, down to 0.0000000001. Open section 0 and tap 0.5000000000 to find 27.5.",
+      "CONTENTS sets the step of each number, down to 0.0000000001. Tap a number to use it as the step. The small arrow opens finer steps.",
       "Tap a result to pick it, then use the Rememberer.",
       "Keys: ← → entry, ↑ ↓ line, PageUp PageDown ten lines.",
     ] },
-    { tab: "SPRITES", body: [] },
+    { tab: "SPRITES", body: [], sprites: true },
     { tab: "MEMORY", body: [
       "There are 8 slots. They fill faster than you think.",
       "To remember: look or read, pick one piece, then use the Rememberer.",
@@ -265,7 +312,8 @@ export const WIKI: Record<Lang, { tab: string; body: string[] }[]> = {
     ] },
     { tab: "CREDITS", body: [
       "Matthew's Puzzle. Concept by Matthew.",
-      "Lettering: Fusion Pixel Font by TakWolf, SIL Open Font License 1.1.",
+      "Lettering: Fusion Pixel Font 12px by TakWolf, SIL Open Font License 1.1.",
+      "Pigeons ask Pollinations.AI or LLM7 when they cannot work it out alone.",
       "All sounds are made by the game as it runs.",
     ] },
   ],
@@ -276,25 +324,42 @@ export const WIKI: Record<Lang, { tab: string; body: string[] }[]> = {
       "找到出路。",
     ] },
     { tab: "操作", body: [
-      "行走：方向鍵、W A S D 或畫面方向鍵。按哪個方向就面向哪裡。",
-      "使用精靈：點一下。執行器會留下紀錄。",
-      "標記記憶：點已填入的格子。數字代表順序。",
+      "行走：在地圖上滑動或點按、使用畫面方向鍵，或按方向鍵、W A S D。往哪走就面向哪裡。",
+      "標記記憶：點已填入的格子。數字代表順序。訊息列會顯示格內內容。",
       "打開書本：點一下。",
       "丟下書本：拖到地圖上、游標停在書上按 Q，或在書內按「丟下」。走回去即可撿起。",
       "移動書本：拖到物品欄，或拖回原位。",
+      "觸控拖曳：按住片刻再拖動。",
       "知識精靈不能丟棄。",
       "關閉視窗：按 X 或 Esc。",
+    ] },
+    { tab: "執行器", body: [
+      "點左側的精靈，立即使用。",
+      "點它的 + 或拖到右側，即可加入腳本。鍵盤可按 Shift+Enter 加入。",
+      "「執行」由上而下播放腳本，「停止」中斷。閱讀時腳本會等待。",
+      "拖動積木可重新排序。拖回左側或按它的 X 即可移除。",
+      "點一下積木，只使用那一個。每個積木顯示它上次的回報。",
+      "移動者積木走一步。點箭頭選擇方向。",
+      "移動者和觸覺者會持續執行。按腳本上方它們旁邊的 X 可停止。",
+    ] },
+    { tab: "信鴿", body: [
+      "每一關有 2 隻詢問信鴿。問題最多 50 個字元。",
+      "可以問事實、算式或單位換算。答案盡量簡短，最多 10 位小數。",
+      "信鴿回來後會停在你肩上。點牠或信鴿格即可閱讀。",
+      "選取答案的一段，再使用記憶者保存。",
+      "算式和換算很快回來。其他問題可能要一分鐘，而且可能答錯。",
+      "信鴿不傳評斷宗教、種族或社會議題的問題。空手而回的信鴿不計次數。",
     ] },
     { tab: "書本", body: [
       "單憑心智只能運算 -20 至 20 的數。超出範圍請打開知識之書。",
       "每個條目是一個「第二個數」。頁面從 0 開始列出「第一個數」，永無止境。",
       "左右滑動換條目，上下滑動翻閱。連續快滑會越滑越快。",
       "按住書角箭頭可快速翻頁，越翻越快。",
-      "目錄可設定兩個數各自的間距，最小 0.0000000001。展開章節 0 並點選 0.5000000000，即可找到 27.5。",
+      "目錄可設定兩個數各自的間距，最小 0.0000000001。點數字即用作間距，小箭頭展開更細的間距。",
       "點選結果，再使用記憶者。",
       "按鍵：← → 換條目，↑ ↓ 移一行，PageUp PageDown 移十行。",
     ] },
-    { tab: "精靈", body: [] },
+    { tab: "精靈", body: [], sprites: true },
     { tab: "記憶", body: [
       "共有 8 格。比你想像中更快填滿。",
       "記憶方法：觀看或閱讀，選取一段，再使用記憶者。",
@@ -303,7 +368,8 @@ export const WIKI: Record<Lang, { tab: string; body: string[] }[]> = {
     ] },
     { tab: "製作", body: [
       "《馬修的謎題》。構想：Matthew。",
-      "字型：TakWolf 的 Fusion Pixel Font（縫合像素字型），SIL Open Font License 1.1。",
+      "字型：TakWolf 的 Fusion Pixel Font（縫合像素字型）12px，SIL Open Font License 1.1。",
+      "信鴿自己算不出時，會詢問 Pollinations.AI 或 LLM7。",
       "所有音效皆由遊戲即時合成。",
     ] },
   ],

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { setAudio, sfx } from "./game/audio";
-import { BOOK_NAMES, INFO, NAMES, WIKI, translate, type Key, type Lang } from "./game/i18n";
+import { BOOK_NAMES, INFO, NAMES, WIKI, translate, type Key, type Lang, type Msg } from "./game/i18n";
 import { SPRITE_ART, bookArt, OP_MARK } from "./game/icons";
 import { calc, format, inMind, parse, type Op } from "./game/math";
 import { MODULE_NAMES, type ModuleName } from "./game/modules";
-import { DELTA, DOOR_CELL, EXIT, HEIGHT, NOTE, START, WIDTH, drawWorld, linked, type Cell, type Dir } from "./game/world";
+import { PIGEONS_PER_LEVEL, fetchAnswer, type Pigeon } from "./game/pigeon";
+import { DELTA, DOOR_CELL, EXIT, HEIGHT, NOTE, START, WIDTH, drawWorld, linked, type Bird, type Cell, type Dir } from "./game/world";
+import { Executor, type Block } from "./ui/Executor";
 import { KnowledgeBook, newBook } from "./ui/KnowledgeBook";
+import { PigeonPost, birdRows } from "./ui/PigeonPost";
 import { Art, Btn, Icon, Scroll, Slider, Stepper, Toggle, Win, cx, startDrag, wasDragged } from "./ui/pixel";
+import { fitUnit, unit } from "./ui/scale";
 
 const SHEET = ["@calculate", "2", "+", "2"];
 const SPEEDS = [0.45, 0.7, 1.1];
@@ -15,9 +19,6 @@ const OPS: Op[] = ["add", "sub", "mul", "div"];
 const INVENTORY = 6;
 const MATH: Partial<Record<ModuleName, Op>> = { Adder: "add", Subtractor: "sub", Multiplier: "mul", Divider: "div" };
 
-/** Messages are kept as keys so they follow the language setting. */
-type Msg = [Key, ...(string | number)[]];
-interface Line { id: number; name: ModuleName; out: Msg }
 type Home = { at: "shelf" } | { at: "inv"; slot: number };
 type Place = Home | { at: "floor"; cell: Cell; armed: boolean; from: Home };
 
@@ -34,12 +35,16 @@ const fresh = () => ({
   mem: Array<string | null>(8).fill(null),
   marked: [] as number[],
   held: null as string | null,
-  lines: [
-    { id: 1, name: "Mover", out: ["running"] },
-    { id: 2, name: "Feeler", out: ["running"] },
-  ] as Line[],
-  nextId: 3,
+  script: [] as Block[],
+  nextId: 1,
   appended: 0,
+  current: null as number | null,
+  running: false,
+  runId: 0,
+  pigeons: [] as Pigeon[],
+  /** the pigeon's letter is open, so the Rememberer can read it */
+  reading: false,
+  toast: null as { id: number; key: Key } | null,
   on: { Mover: true, Feeler: true },
   busy: null as ModuleName | null,
   act: null as "knock" | "kick" | null,
@@ -71,18 +76,25 @@ export default function App() {
   const s = game.current;
 
   const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
+  const mapview = useRef<HTMLDivElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const view = useRef({ w: 0, h: 0 });
+  const flights = useRef(new Set<AbortController>());
+  const touched = useRef<{ x: number; y: number } | null>(null);
   const timers = useRef<number[]>([]);
   const hovered = useRef<{ kind: "sprite" } | { kind: "book"; op: Op } | null>(null);
   const [lang, setLang] = useState<Lang>(stored);
-  const [modal, setModal] = useState<null | "executor" | "wiki" | "setup">(null);
+  const [modal, setModal] = useState<null | "wiki" | "setup" | "pigeon">(null);
   const [page, setPage] = useState(0);
   const [volume, setVolume] = useState(6);
   const [soundOn, setSoundOn] = useState(true);
   const [walk, setWalk] = useState(2);
   const [think, setThink] = useState(2);
   const [invert, setInvert] = useState(false);
-  const [scale, setScale] = useState(2);
+  const [fit, setFit] = useState(fitUnit);
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
+  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const walkRef = useRef(walk);
   walkRef.current = walk;
 
@@ -109,29 +121,16 @@ export default function App() {
     }
   }, [lang]);
 
-  // the 12px font stays crisp when each font pixel is a whole number of screen pixels
   useEffect(() => {
-    const fit = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const size = (target: number) => (12 * Math.max(1, Math.round((target * dpr) / 12))) / dpr;
-      const roomy = window.innerWidth >= 1100 && window.innerHeight >= 640;
-      document.documentElement.style.setProperty("--fs", `${size(roomy ? 20 : 13)}px`);
-      document.documentElement.style.setProperty("--fs-s", `${size(12)}px`);
-    };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    const onResize = () => setFit(fitUnit());
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // the map takes all the room left over
   useEffect(() => {
-    const el = stage.current!;
-    const ro = new ResizeObserver(() => {
-      const dpr = window.devicePixelRatio || 1;
-      const exact = Math.min((el.clientWidth - 8) / WIDTH, (el.clientHeight - 8) / HEIGHT);
-      const whole = Math.floor(exact * dpr) / dpr;
-      setScale(whole >= exact * 0.9 ? whole : exact);
-    });
+    const el = mapview.current!;
+    const ro = new ResizeObserver(() => (view.current = { w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -146,18 +145,18 @@ export default function App() {
     sfx.deny();
     refresh();
   };
-  const addLine = (name: ModuleName, out: Msg) => {
-    const g = game.current;
-    const line = { id: g.nextId++, name, out };
-    g.lines = [...g.lines, line];
-    g.appended++;
-    return line;
-  };
   const feel = (key: Key) => {
+    if (game.current.on.Feeler) tell([key], "Feeler");
+  };
+  const setOut = (id: number | undefined, out: Msg) => {
+    if (id === undefined) return;
     const g = game.current;
-    if (!g.on.Feeler) return;
-    g.lines = g.lines.map((l) => (l.name === "Feeler" ? { ...l, out: [key] } : l));
-    tell([key], "Feeler");
+    g.script = g.script.map((b) => (b.id === id ? { ...b, out } : b));
+  };
+  const walking = () => {
+    const g = game.current;
+    const at = spot(g.cell);
+    return g.px !== at.px || g.py !== at.py;
   };
 
   const ahead = (): "door" | "wall" | "gap" => {
@@ -199,14 +198,17 @@ export default function App() {
     refresh();
   };
 
-  const run = (name: ModuleName) => {
+  const run = (name: ModuleName, block?: number) => {
     const g = game.current;
     if (g.phase !== "play") return;
     if (name === "Mover" || name === "Feeler") {
-      if (g.on[name]) return deny(["alreadyRunning"], name);
+      if (g.on[name]) {
+        setOut(block, ["alreadyRunning"]);
+        return deny(["alreadyRunning"], name);
+      }
       g.on = { ...g.on, [name]: true };
-      addLine(name, ["running"]);
       g.turn++;
+      setOut(block, ["running"]);
       tell(["running"], name);
       sfx.snap();
       return refresh();
@@ -214,7 +216,7 @@ export default function App() {
     if (g.busy) return deny(["busy", `!${g.busy}`]);
     g.busy = name;
     g.turn++;
-    const line = addLine(name, ["noLegs"]);
+    setOut(block, ["noLegs"]);
     tell(["noLegs"], name);
     sfx.run();
 
@@ -230,8 +232,9 @@ export default function App() {
     }
 
     later(() => {
+      if (game.current !== g) return;
       const out = resolve(name, target);
-      g.lines = g.lines.map((l) => (l.id === line.id ? { ...l, out } : l));
+      setOut(block, out);
       g.busy = null;
       tell(out, name);
       refresh();
@@ -281,7 +284,7 @@ export default function App() {
         return [now === "wall" ? "bricks" : "floor"];
       }
       case "Rememberer": {
-        if ((!g.paper && !g.book) || !g.pick) return fail("noInput");
+        if ((!g.paper && !g.book && !g.reading) || !g.pick) return fail("noInput");
         if (free < 0) return fail("memoryFull");
         const piece = g.pick.text;
         put(piece);
@@ -328,6 +331,7 @@ export default function App() {
           g.phase = "over";
           g.paper = null;
           g.book = null;
+          g.reading = false;
           setModal(null);
           later(() => sfx.gameOver(), 350);
           return ["kickedDoor"];
@@ -341,7 +345,10 @@ export default function App() {
   const restart = () => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    flights.current.forEach((f) => f.abort());
+    flights.current.clear();
     game.current = fresh();
+    setModal(null);
     refresh();
   };
 
@@ -399,18 +406,184 @@ export default function App() {
     refresh();
   };
 
-  const stopBody = (line: Line) => {
+  const stopBody = (name: "Mover" | "Feeler") => {
     const g = game.current;
-    g.on = { ...g.on, [line.name as "Mover" | "Feeler"]: false };
-    g.lines = g.lines.filter((l) => l.id !== line.id);
-    tell(["removed"], line.name);
+    g.on = { ...g.on, [name]: false };
+    tell(["removed"], name);
     sfx.forget();
     refresh();
   };
 
+  // ---------- the script ----------
+  const addBlock = (name: ModuleName, index?: number) => {
+    const g = game.current;
+    const block: Block = { id: g.nextId++, name, dir: g.dir, out: null };
+    const at = index ?? g.script.length;
+    g.script = [...g.script.slice(0, at), block, ...g.script.slice(at)];
+    if (index === undefined) g.appended++;
+    sfx.snap();
+    refresh();
+  };
+  const moveBlock = (id: number, index: number) => {
+    const g = game.current;
+    const from = g.script.findIndex((b) => b.id === id);
+    if (from < 0) return;
+    const rest = g.script.filter((b) => b.id !== id);
+    rest.splice(Math.max(0, index > from ? index - 1 : index), 0, g.script[from]);
+    g.script = rest;
+    sfx.snap();
+    refresh();
+  };
+  const removeBlock = (id: number) => {
+    const g = game.current;
+    g.script = g.script.filter((b) => b.id !== id);
+    sfx.forget();
+    refresh();
+  };
+  const turnBlock = (id: number) => {
+    const g = game.current;
+    const order: Dir[] = ["up", "right", "down", "left"];
+    g.script = g.script.map((b) => (b.id === id ? { ...b, dir: order[(order.indexOf(b.dir) + 1) % 4], out: null } : b));
+    refresh();
+  };
+
+  /** Carry out one block. */
+  const exec = (id: number) => {
+    const g = game.current;
+    const b = g.script.find((x) => x.id === id);
+    if (!b || g.phase !== "play") return;
+    if (b.name === "Mover") {
+      if (!g.on.Mover) g.on = { ...g.on, Mover: true };
+      if (g.paper || g.book) return;
+      const before = g.cell;
+      move(b.dir);
+      setOut(id, g.cell !== before ? [g.on.Feeler ? "floor" : "running"] : [g.on.Feeler ? "solid" : "noLegs"]);
+      return refresh();
+    }
+    if (b.name === "Feeler" && g.on.Feeler) {
+      const out: Key = ahead() === "gap" ? "floor" : "solid";
+      setOut(id, [out]);
+      tell([out], "Feeler");
+      return refresh();
+    }
+    run(b.name, id);
+  };
+
+  const sleep = (ms: number) => new Promise<void>((done) => later(done, ms));
+
+  const stopScript = () => {
+    const g = game.current;
+    g.runId++;
+    g.running = false;
+    g.current = null;
+    sfx.down();
+    refresh();
+  };
+
+  // one block at a time; it waits while something is being read
+  const runScript = async () => {
+    const g = game.current;
+    if (g.phase !== "play") return;
+    const token = ++g.runId;
+    g.running = true;
+    sfx.run();
+    refresh();
+    const alive = () => game.current === g && g.runId === token && g.phase === "play";
+    const settle = async () => {
+      while (alive() && (g.busy || g.paper || g.book || modalRef.current || walking())) await sleep(80);
+    };
+    for (const id of g.script.map((b) => b.id)) {
+      await settle();
+      if (!alive()) break;
+      if (!g.script.some((b) => b.id === id)) continue;
+      g.current = id;
+      latest.current.exec(id);
+      refresh();
+      await sleep(THINK[think - 1] * 0.6 + 120);
+      while (alive() && (g.busy || walking())) await sleep(80);
+    }
+    if (game.current !== g || g.runId !== token) return;
+    g.running = false;
+    g.current = null;
+    refresh();
+  };
+  // the runner outlives renders, so it calls through to the newest handlers
+  const latest = useRef({ exec });
+  latest.current = { exec };
+
+  // ---------- Query Pigeons ----------
+  const notify = (key: Key) => {
+    const g = game.current;
+    const id = g.nextId++;
+    g.toast = { id, key };
+    later(() => {
+      if (g.toast?.id === id) {
+        g.toast = null;
+        refresh();
+      }
+    }, 5000);
+  };
+
+  const openPigeons = () => {
+    const g = game.current;
+    if (g.phase !== "play") return;
+    g.reading = true;
+    g.toast = null;
+    g.pick = null;
+    g.pigeons.forEach((b) => b.status === "home" && (b.seen = true));
+    sfx.paper();
+    setModal("pigeon");
+  };
+
+  const closeModal = () => {
+    const g = game.current;
+    if (g.reading) {
+      g.reading = false;
+      g.pick = null;
+    }
+    setModal(null);
+  };
+
+  const send = (query: string) => {
+    const g = game.current;
+    if (g.phase !== "play" || g.pigeons.length >= PIGEONS_PER_LEVEL) return;
+    const bird: Pigeon = { id: g.nextId++, q: query, status: "out", a: "", seen: false, left: performance.now(), landed: 0 };
+    g.pigeons = [...g.pigeons, bird];
+    const flight = new AbortController();
+    flights.current.add(flight);
+    tell(["pigeonSent"]);
+    sfx.swish();
+    closeModal(); // watch it leave
+    const journey = new Promise<void>((done) => window.setTimeout(done, 2800));
+    Promise.all([fetchAnswer(query, flight.signal), journey])
+      .then(([res]) => {
+        if (game.current !== g) return;
+        if ("answer" in res) {
+          bird.a = res.answer;
+          bird.status = "home";
+          bird.landed = performance.now();
+          bird.seen = g.reading;
+          tell(["pigeonLanded"]);
+          notify("pigeonLanded");
+          sfx.retrieve();
+        } else {
+          // an empty-handed pigeon does not use up one of the two
+          g.pigeons = g.pigeons.filter((b) => b !== bird);
+          const key: Key = res.fail === "declined" ? "pigeonDeclined" : "pigeonLost";
+          tell([key]);
+          notify(key);
+          sfx.deny();
+        }
+        refresh();
+      })
+      .catch(() => {})
+      .finally(() => flights.current.delete(flight));
+    refresh();
+  };
+
   // latest handlers for the long-lived listeners
-  const api = useRef({ move, lookAway, modal, dropBook, deny });
-  api.current = { move, lookAway, modal, dropBook, deny };
+  const api = useRef({ move, lookAway, modal, dropBook, deny, closeModal });
+  api.current = { move, lookAway, modal, dropBook, deny, closeModal };
 
   useEffect(() => {
     const keys: Record<string, Dir> = { arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right", w: "up", s: "down", a: "left", d: "right" };
@@ -420,7 +593,7 @@ export default function App() {
       if (e.key === "Escape") {
         if (api.current.modal) {
           sfx.down();
-          setModal(null);
+          api.current.closeModal();
         } else if (g.paper || g.book) api.current.lookAway();
         return;
       }
@@ -478,21 +651,48 @@ export default function App() {
           g.phase = "won";
           g.paper = null;
           g.book = null;
+          g.reading = false;
           sfx.win();
           setModal(null);
           setVersion((v) => v + 1);
         }
       }
+      // the camera: centre the map, or follow the Mover when it does not all fit
+      if (screen.current) {
+        const u = unit();
+        const axis = (room: number, size: number, at: number) => {
+          const full = (size + 4) * u;
+          const off = room >= full ? (room - full) / 2 : Math.min(0, Math.max(room - full, room / 2 - (at + 2) * u));
+          return Math.round(off / u) * u;
+        };
+        screen.current.style.transform = `translate(${axis(view.current.w, WIDTH, g.px + 8)}px, ${axis(view.current.h, HEIGHT, g.py + 10)}px)`;
+      }
       // nothing to repaint while the map is dimmed behind a note or a book
       const ctx = canvas.current?.getContext("2d");
       if (!ctx || g.paper || g.book) return;
       const shaking = g.act === "kick" && now - g.actAt < 300;
+      const bob = !moving && Math.floor(now / 600) % 2 ? 1 : 0;
+      const birds = g.pigeons.flatMap((b, k): Bird[] => {
+        const side = k ? 1 : -1;
+        const perch = { x: Math.round(g.px) + (k ? 9 : -2) + side * 3, y: Math.round(g.py) + 4 + bob };
+        const home = b.status === "home";
+        const t = (now - (home ? b.landed : b.left)) / 1500;
+        if (t >= 1) return home ? [{ ...perch, frame: 0, flip: k === 1 }] : [];
+        const away = home ? 1 - t : t; // 0 = on the shoulder
+        return [{
+          x: Math.round(perch.x + side * away * 130),
+          y: Math.round(perch.y - away * (perch.y + 16) - Math.sin(away * Math.PI) * 18),
+          frame: Math.floor(now / 110) % 2 ? 1 : 2,
+          flip: home ? side > 0 : side < 0,
+        }];
+      });
       drawWorld(ctx, {
+        birds,
         x: Math.round(g.px),
         y: Math.round(g.py),
         dir: g.dir,
         frame: moving ? [1, 0, 2, 0][Math.floor(g.walked / 7) % 4] : 0,
-        bob: !moving && Math.floor(now / 600) % 2 ? 1 : 0,
+        bob,
         act: g.act && now - g.actAt < 320 ? g.act : null,
         open: g.unlocked,
         shake: shaking ? (Math.floor(now / 40) % 2 ? 2 : -2) : 0,
@@ -514,32 +714,6 @@ export default function App() {
     onBlur: () => (hovered.current = null),
   });
 
-  const sprite = (name: ModuleName) => {
-    const off = (name === "Mover" || name === "Feeler") && !s.on[name];
-    return (
-      <button
-        key={name}
-        type="button"
-        className={cx("cell sprite", s.busy === name && "active", off && "off")}
-        aria-label={NAMES[lang][name]}
-        data-drop={`block:${name}`}
-        {...hover({ kind: "sprite" })}
-        onPointerDown={(e) =>
-          startDrag(e, NAMES[lang][name], (to) => {
-            // dragging a sprite out is how you would drop it, and you can't
-            if (!to.startsWith("block:")) deny(["keepSprite"]);
-          })
-        }
-        onClick={() => {
-          if (!wasDragged()) run(name);
-        }}
-      >
-        <Art rows={SPRITE_ART[name]} scale={3} />
-        <span className="tip">{NAMES[lang][name]}</span>
-      </button>
-    );
-  };
-
   const bookButton = (op: Op) => (
     <button
       type="button"
@@ -557,7 +731,7 @@ export default function App() {
         if (!wasDragged()) openBook(op);
       }}
     >
-      <Art rows={bookArt(op)} scale={3} />
+      <Art rows={bookArt(op)} />
       <span className="tip">{BOOK_NAMES[lang][op]}</span>
     </button>
   );
@@ -610,7 +784,7 @@ export default function App() {
       <div className="look-actions">
         <span className="pick-now">{s.pick ? t("picked", show(s.pick.text)) : "\u00a0"}</span>
         <Btn className="recall" onClick={() => run("Rememberer")} silent on={s.busy === "Rememberer"}>
-          <Art rows={SPRITE_ART.Rememberer} scale={2} />
+          <Art rows={SPRITE_ART.Rememberer} />
           {NAMES[lang].Rememberer}
         </Btn>
       </div>
@@ -643,71 +817,131 @@ export default function App() {
     </Btn>
   );
 
+  // swipe to walk that way; tap to walk toward the finger
+  const mapUp = (e: RPointerEvent) => {
+    const from = touched.current;
+    touched.current = null;
+    if (!from || !canvas.current) return;
+    let dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (Math.hypot(dx, dy) < 16) {
+      const r = canvas.current.getBoundingClientRect();
+      dx = (e.clientX - r.left) / unit() - (s.px + 8);
+      dy = (e.clientY - r.top) / unit() - (s.py + 10);
+      if (Math.hypot(dx, dy) < 14) {
+        if (s.pigeons.some((b) => b.status === "home")) openPigeons();
+        return;
+      }
+    }
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+  };
+
+  const birdsLeft = PIGEONS_PER_LEVEL - s.pigeons.length;
+  const unread = s.pigeons.filter((b) => b.status === "home" && !b.seen).length;
+
   const wiki = WIKI[lang];
 
   return (
-    <div className={cx("root", invert && "negative")}>
+    <div className={cx("root", fit.wide ? "wide" : "stack", invert && "negative")} onContextMenu={(e) => e.preventDefault()}>
       <header className="top">
-        <h1>{t("title")}</h1>
+        {fit.titled && <h1>{t("title")}</h1>}
         <span className="turn">{t("turn")} {String(s.turn).padStart(3, "0")}</span>
         <nav>
-          <Btn aria-label={t("executor")} onClick={() => setModal("executor")}><Art rows={["XXXXXXXX", "........", "XXXXXX..", "........", "XXXXXXXX", "........", "XXXXX...", "........"]} /><span className="lbl">{t("executor")}</span></Btn>
-          <Btn aria-label={t("wiki")} onClick={() => setModal("wiki")}><Icon name="book" /><span className="lbl">{t("wiki")}</span></Btn>
-          <Btn aria-label={t("setup")} onClick={() => setModal("setup")}><Icon name="gear" /><span className="lbl">{t("setup")}</span></Btn>
-          <Btn aria-label={t("restart")} onClick={restart}><Icon name="again" /><span className="lbl">{t("restart")}</span></Btn>
+          <Btn aria-label={t("wiki")} onClick={() => setModal("wiki")}><Icon name="book" />{fit.wide && t("wiki")}</Btn>
+          <Btn aria-label={t("setup")} onClick={() => setModal("setup")}><Icon name="gear" />{fit.wide && t("setup")}</Btn>
+          <Btn aria-label={t("restart")} onClick={restart}><Icon name="again" />{fit.wide && t("restart")}</Btn>
         </nav>
       </header>
 
-      <main className="stage">
-        <div className="mapbox" ref={stage}>
-        <div className="screen" data-drop="map">
-          <canvas ref={canvas} width={WIDTH} height={HEIGHT} style={{ width: WIDTH * scale, height: HEIGHT * scale }} role="img" aria-label={t("maze")} />
-        </div>
-        </div>
-        <div className="pad">
-          {pad("up")}
-          {pad("left")}
-          {pad("down")}
-          {pad("right")}
-        </div>
-      </main>
-
-      <footer className="ribbon">
-        {ticker}
-        {memory}
-        <div className="hotbar">
-          <section className="group sprites">
-            <h2>{t("sprites")}</h2>
-            <div className="cells">{MODULE_NAMES.map(sprite)}</div>
-          </section>
-          <section className="group">
-            <h2>{t("books")}</h2>
-            <div className="cells">
-              {OPS.map((op) => (
-                <div key={op} className={cx("cell", s.places[op].at !== "shelf" && "ghosted")} data-drop="shelf">
-                  {s.places[op].at === "shelf" ? bookButton(op) : <Art rows={bookArt(op)} scale={3} />}
-                </div>
-              ))}
+      <div className="board">
+        <main className="stage">
+          <div
+            className="mapview"
+            ref={mapview}
+            data-drop="map"
+            onPointerDown={(e) => (touched.current = { x: e.clientX, y: e.clientY })}
+            onPointerUp={mapUp}
+          >
+            <div className="screen" ref={screen}>
+              <canvas ref={canvas} width={WIDTH} height={HEIGHT} style={{ width: `calc(var(--u) * ${WIDTH})`, height: `calc(var(--u) * ${HEIGHT})` }} role="img" aria-label={t("maze")} />
             </div>
-          </section>
-          <section className="group">
-            <h2>{t("inventory")}</h2>
-            <div className="cells">
-              {Array.from({ length: INVENTORY }, (_, slot) => {
-                const op = OPS.find((o) => {
-                  const p = s.places[o];
-                  return p.at === "inv" && p.slot === slot;
-                });
-                return (
-                  <div key={slot} className="cell" data-drop={`inv:${slot}`} aria-label={`${t("inventory")} ${slot + 1}`}>
-                    {op && bookButton(op)}
+          </div>
+          {(coarse || !fit.wide) && (
+            <div className="pad">
+              {pad("up")}
+              {pad("left")}
+              {pad("down")}
+              {pad("right")}
+            </div>
+          )}
+          {ticker}
+          {memory}
+          <div className="toolbar">
+            <section className="group">
+              <h2>{t("books")}</h2>
+              <div className="cells">
+                {OPS.map((op) => (
+                  <div key={op} className={cx("cell", s.places[op].at !== "shelf" && "ghosted")} data-drop="shelf">
+                    {s.places[op].at === "shelf" ? bookButton(op) : <Art rows={bookArt(op)} />}
                   </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-      </footer>
+                ))}
+              </div>
+            </section>
+            <section className="group">
+              <h2>{t("inventory")}</h2>
+              <div className="cells">
+                {Array.from({ length: INVENTORY }, (_, slot) => {
+                  const op = OPS.find((o) => {
+                    const p = s.places[o];
+                    return p.at === "inv" && p.slot === slot;
+                  });
+                  return (
+                    <div key={slot} className="cell" data-drop={`inv:${slot}`} aria-label={`${t("inventory")} ${slot + 1}`}>
+                      {op && bookButton(op)}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+            <section className="group">
+              <h2>{t("pigeonShort")}</h2>
+              <Btn silent className={cx("pigeon-btn", unread > 0 && "news")} aria-label={`${t("pigeon")} ${birdsLeft}/${PIGEONS_PER_LEVEL}`} onClick={openPigeons}>
+                <Icon name="pigeon" />
+                <span>{birdsLeft}/{PIGEONS_PER_LEVEL}</span>
+              </Btn>
+            </section>
+          </div>
+        </main>
+
+        <Executor
+          lang={lang}
+          script={s.script}
+          appended={s.appended}
+          current={s.current}
+          running={s.running}
+          busy={s.busy}
+          on={s.on}
+          say={(b) => (b.out ? say(b.out) : null)}
+          onUse={(n) => run(n)}
+          onAdd={addBlock}
+          onMove={moveBlock}
+          onRemove={removeBlock}
+          onTurn={turnBlock}
+          onUseBlock={(id) => { if (!s.running) exec(id); }}
+          onRun={runScript}
+          onStop={stopScript}
+          onClear={() => { stopScript(); game.current.script = []; refresh(); }}
+          onHalt={stopBody}
+          onKeep={() => deny(["keepSprite"])}
+          onHover={(over) => (hovered.current = over ? { kind: "sprite" } : null)}
+        />
+      </div>
+
+      {s.toast && (
+        <button type="button" className="toast" role="status" onClick={openPigeons}>
+          <Art rows={birdRows(0)} />
+          <span>{t(s.toast.key)}</span>
+        </button>
+      )}
 
       {s.paper && s.phase === "play" && (
         <div className="veil look">
@@ -744,39 +978,26 @@ export default function App() {
         </KnowledgeBook>
       )}
 
-      {modal === "executor" && (
-        <Win title={t("executor")} closeLabel={t("close")} wide onClose={() => setModal(null)}>
-          <Scroll className="code" stick={s.appended}>
-            <ol>
-              {s.lines.map((l, i) => (
-                <li key={l.id}>
-                  <span className="num">{i + 1}</span>
-                  <Art rows={SPRITE_ART[l.name]} />
-                  <span className="who">{NAMES[lang][l.name]}</span>
-                  <span className="out">{say(l.out)}</span>
-                  {(l.name === "Mover" || l.name === "Feeler") && (
-                    <Btn silent className="x" aria-label={`${t("close")} ${NAMES[lang][l.name]}`} onClick={() => stopBody(l)}><Icon name="close" scale={1} /></Btn>
-                  )}
-                </li>
-              ))}
-              {!s.lines.length && <li>{t("noExecution")}</li>}
-            </ol>
-          </Scroll>
+      {modal === "pigeon" && (
+        <Win title={t("pigeon")} closeLabel={t("close")} wide onClose={closeModal}>
+          <PigeonPost lang={lang} pigeons={s.pigeons} picked={s.pick?.id ?? null} onSend={send} onPick={pick}>
+            {recall}
+          </PigeonPost>
         </Win>
       )}
 
       {modal === "wiki" && (
-        <Win title={t("wiki")} closeLabel={t("close")} wide onClose={() => setModal(null)}>
+        <Win title={t("wiki")} closeLabel={t("close")} wide onClose={closeModal}>
           <div className="wiki">
             <div className="wiki-tabs" role="tablist">
               {wiki.map((w, i) => (
                 <Btn key={w.tab} silent role="tab" on={i === page} onClick={() => { sfx.tab(); setPage(i); }}>{w.tab}</Btn>
               ))}
             </div>
-            <Scroll className="wiki-page" key={page}>
+            <Scroll className="wiki-page grow" key={page}>
               <h3>{wiki[page].tab}</h3>
               {wiki[page].body.map((x) => <p key={x}>{x}</p>)}
-              {page === 3 &&
+              {wiki[page].sprites &&
                 MODULE_NAMES.map((n) => (
                   <article key={n}>
                     <h4><Art rows={SPRITE_ART[n]} /> {NAMES[lang][n]}</h4>
@@ -789,8 +1010,8 @@ export default function App() {
       )}
 
       {modal === "setup" && (
-        <Win title={t("setup")} closeLabel={t("close")} onClose={() => setModal(null)}>
-          <Scroll className="setup">
+        <Win title={t("setup")} closeLabel={t("close")} onClose={closeModal}>
+          <Scroll className="setup grow">
             <div className="row">
               <span>{t("language")}</span>
               <span className="langs">
@@ -810,8 +1031,8 @@ export default function App() {
       {s.phase !== "play" && (
         <div className="end">
           <div className="look-center" role="alertdialog" aria-label={t(s.phase === "over" ? "gameOver" : "levelClear")}>
-            <Art rows={s.phase === "over" ? BROKEN : ESCAPED} scale={6} />
-            <h2 className="big">{t(s.phase === "over" ? "gameOver" : "levelClear")}</h2>
+            <Art rows={s.phase === "over" ? BROKEN : ESCAPED} n={4} />
+            <h2>{t(s.phase === "over" ? "gameOver" : "levelClear")}</h2>
             <p>{s.phase === "over" ? t("kickedDoorEnd") : t("score", s.turn, s.steps)}</p>
             <Btn autoFocus onClick={restart}>{t(s.phase === "over" ? "tryAgain" : "playAgain")}</Btn>
           </div>

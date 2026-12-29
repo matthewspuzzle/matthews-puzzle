@@ -121,7 +121,17 @@ export interface Scene {
   open: boolean;
   shake: number;
   drops: { cell: Cell; mark: string[] }[];
+  birds: Bird[];
 }
+
+/** A Query Pigeon, in map pixels. frame 0 = perched, 1 and 2 = wings up and down. */
+export interface Bird { x: number; y: number; frame: 0 | 1 | 2; flip: boolean }
+
+export const PIGEON = [
+  [".....OO..", "....OOXOO", "....OOO..", "OOOOOOO..", ".OOOOOO..", "..OOOO...", "...O.O..."],
+  ["..O......", "..OO.OO..", "..OOOOXOO", "OOOOOOO..", ".OOOOOO..", ".........", "........."],
+  [".........", ".....OO..", "....OOXOO", "OOOOOOO..", ".OOOOOO..", "..OOO....", "..OO....."],
+];
 
 export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
   const rect = (x: number, y: number, w: number, h: number, c = "#fff") => {
@@ -234,4 +244,12 @@ export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
     [[-4, -4], [4, -4], [-4, 4], [4, 4]].forEach(([a, b]) => rect(ix + a, iy + b, 2, 2));
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
+
+  for (const b of s.birds) {
+    const art = PIGEON[b.frame];
+    const each = (paint: (x: number, y: number, c: string) => void) =>
+      art.forEach((row, j) => [...row].forEach((c, i) => c !== "." && paint(b.x + (b.flip ? 8 - i : i), b.y + j, c)));
+    each((x, y) => rect(x - 1, y - 1, 3, 3, "#000")); // outline, so it reads over walls
+    each((x, y, c) => rect(x, y, 1, 1, c === "O" ? "#fff" : "#000"));
+  }
 }

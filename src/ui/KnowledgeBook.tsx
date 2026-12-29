@@ -3,6 +3,7 @@ import { sfx } from "../game/audio";
 import { BOOK_NAMES, translate, type Key, type Lang } from "../game/i18n";
 import { ONE, PLACES, SIGN, calc, format, type Op } from "../game/math";
 import { Btn, Icon, cx, type IconName } from "./pixel";
+import { unit } from "./scale";
 
 /** A place on an endless line: whole index plus how far into the next one. */
 export interface Pos { i: bigint; f: number }
@@ -45,13 +46,13 @@ export function KnowledgeBook({ op, lang, state, picked, onPick, onClose, onDrop
 
   const pages = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState({ rowH: 40, per: 8, spread: false });
+  const [layout, setLayout] = useState({ rowH: 56, per: 6, spread: false });
   useEffect(() => {
     const el = pages.current!;
     const measure = () => {
-      const rowH = probe.current!.offsetHeight || 40;
+      const rowH = probe.current!.offsetHeight || 56;
       const heading = rowH; // the running head takes one row
-      setLayout({ rowH, per: Math.max(1, Math.floor((el.clientHeight - heading) / rowH)), spread: el.clientWidth >= 620 });
+      setLayout({ rowH, per: Math.max(1, Math.floor((el.clientHeight - heading) / rowH)), spread: el.clientWidth >= 300 * unit() });
     };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -185,6 +186,7 @@ export function KnowledgeBook({ op, lang, state, picked, onPick, onClose, onDrop
       }
     };
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
       const step: Record<string, [Axis, number]> = {
         ArrowLeft: ["entry", -1], ArrowRight: ["entry", 1], ArrowUp: ["row", -1], ArrowDown: ["row", 1],
         PageUp: ["row", -10], PageDown: ["row", 10],
@@ -252,7 +254,7 @@ export function KnowledgeBook({ op, lang, state, picked, onPick, onClose, onDrop
       </button>
       {canOpen && (
         <Btn silent aria-label={`${t("openSection")} ${format(value, true)}`} onClick={() => { sfx.tab(); setPath([...path, value]); }}>
-          <Icon name="right" scale={1} />
+          <Icon name="right" />
         </Btn>
       )}
     </div>
@@ -274,7 +276,7 @@ export function KnowledgeBook({ op, lang, state, picked, onPick, onClose, onDrop
       <button
         key={k}
         type="button"
-        className={cx("eq", picked === id && "picked", left.length + right.length > 34 && "long")}
+        className={cx("eq", picked === id && "picked")}
         style={{ height: layout.rowH }}
         disabled={result === null}
         aria-pressed={picked === id}
@@ -357,7 +359,6 @@ export function KnowledgeBook({ op, lang, state, picked, onPick, onClose, onDrop
           {corner("row", 1, "down", "▼")}
           {!toc && corner("entry", 1, "right", `${t("entry")} +`)}
         </div>
-        <p className="book-hint">{t(toc ? "contentsHint" : "bookHint")}</p>
       </div>
       <div className="book-side">{children}</div>
     </div>

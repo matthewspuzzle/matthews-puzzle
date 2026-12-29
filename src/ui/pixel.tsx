@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type PointerEvent as RPointerEvent } from "react";
 import { sfx } from "../game/audio";
+import { unit } from "./scale";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -12,19 +13,25 @@ const ICONS = {
   close: ["XX....XX", "XXX..XXX", ".XXXXXX.", "..XXXX..", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX....XX"],
   book: ["XXX..XXX", "X..XX..X", "X..XX..X", "X..XX..X", "X..XX..X", "X..XX..X", "XXXXXXXX", "...XX..."],
   gear: ["...XX...", ".XXXXXX.", ".XX..XX.", "XX....XX", "XX....XX", ".XX..XX.", ".XXXXXX.", "...XX..."],
+  play: [".XX.....", ".XXXX...", ".XXXXXX.", ".XXXXXXX", ".XXXXXXX", ".XXXXXX.", ".XXXX...", ".XX....."],
+  stop: ["........", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", ".XXXXXX.", "........"],
+  plus: ["........", "...XX...", "...XX...", ".XXXXXX.", ".XXXXXX.", "...XX...", "...XX...", "........"],
+  pigeon: [".....XX.", "....XX.X", "....XXXX", "X..XXXX.", "XXXXXXX.", ".XXXXX..", "..XXX...", "..X.X..."],
   again: ["..XXXX.X", ".XX..XXX", "XX..XXXX", "XX......", "XX......", "XX....XX", ".XX..XX.", "..XXXX.."],
 };
 export type IconName = keyof typeof ICONS;
 
-export function Art({ rows, scale = 2 }: { rows: string[]; scale?: number }) {
+/** Pixel art at exactly one art pixel per cell (n enlarges it by whole steps). */
+export function Art({ rows, n = 1 }: { rows: string[]; n?: number }) {
   const w = rows[0].length;
+  const size = (cells: number) => `calc(var(--u) * ${cells * n})`;
   return (
-    <svg width={w * scale} height={rows.length * scale} viewBox={`0 0 ${w} ${rows.length}`} shapeRendering="crispEdges" aria-hidden>
-      {rows.flatMap((r, y) => [...r].map((c, x) => (c === "X" ? <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} fill="currentColor" /> : null)))}
+    <svg className="art" style={{ width: size(w), height: size(rows.length) }} viewBox={`0 0 ${w} ${rows.length}`} shapeRendering="crispEdges" aria-hidden>
+      <path d={rows.map((r, y) => [...r].map((c, x) => (c === "X" ? `M${x} ${y}h1v1h-1z` : "")).join("")).join("")} fill="currentColor" />
     </svg>
   );
 }
-export const Icon = ({ name, scale }: { name: IconName; scale?: number }) => <Art rows={ICONS[name]} scale={scale} />;
+export const Icon = ({ name }: { name: IconName }) => <Art rows={ICONS[name]} />;
 
 // ---------- button ----------
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { silent?: boolean; on?: boolean };
@@ -79,7 +86,7 @@ export function Scroll({ children, className, stick }: { children: ReactNode; cl
       </div>
       {need && (
         <div className="px-bar" aria-hidden>
-          <button type="button" tabIndex={-1} onClick={() => { sfx.click(); by(-80); }}><Icon name="up" scale={1} /></button>
+          <button type="button" tabIndex={-1} onClick={() => { sfx.click(); by(-48 * unit()); }}><Icon name="up" /></button>
           <div
             className="px-track"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sfx.click(); drag(e); }}
@@ -87,7 +94,7 @@ export function Scroll({ children, className, stick }: { children: ReactNode; cl
           >
             <div className="px-thumb" style={{ height: `${thumb}%`, top: `${Math.round(pos * 10) / 10}%` }} />
           </div>
-          <button type="button" tabIndex={-1} onClick={() => { sfx.click(); by(80); }}><Icon name="down" scale={1} /></button>
+          <button type="button" tabIndex={-1} onClick={() => { sfx.click(); by(48 * unit()); }}><Icon name="down" /></button>
         </div>
       )}
     </div>
@@ -171,7 +178,13 @@ window.addEventListener("touchmove", (e) => { if (dragging) e.preventDefault(); 
 
 export const wasDragged = () => justDragged;
 
-export function startDrag(e: RPointerEvent, label: string, onDrop: (target: string) => void) {
+/** Mouse drags start at once; a finger holds for a moment first, so lists can still scroll. */
+export function startDrag(
+  e: RPointerEvent,
+  label: string,
+  onDrop: (target: string, x: number, y: number) => void,
+  onMove?: (at: { x: number; y: number } | null) => void,
+) {
   if (e.button !== 0) return;
   const x0 = e.clientX, y0 = e.clientY;
   const touch = e.pointerType === "touch";
@@ -188,8 +201,10 @@ export function startDrag(e: RPointerEvent, label: string, onDrop: (target: stri
       dragging = true;
       sfx.grab();
     }
-    ghost.style.left = `${Math.round(x - 20)}px`;
-    ghost.style.top = `${Math.round(y - 36)}px`;
+    const u = unit();
+    ghost.style.left = `${Math.round((x - 8 * u) / u) * u}px`;
+    ghost.style.top = `${Math.round((y - 24 * u) / u) * u}px`;
+    onMove?.({ x, y });
   };
   const move = (ev: PointerEvent) => {
     const far = Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8;
@@ -204,7 +219,7 @@ export function startDrag(e: RPointerEvent, label: string, onDrop: (target: stri
       justDragged = true;
       window.setTimeout(() => (justDragged = false), 50);
       const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-drop]");
-      if (hit) onDrop(hit.dataset.drop!);
+      if (hit) onDrop(hit.dataset.drop!, ev.clientX, ev.clientY);
     }
     end();
   };
@@ -213,6 +228,7 @@ export function startDrag(e: RPointerEvent, label: string, onDrop: (target: stri
     ghost?.remove();
     ghost = null;
     dragging = false;
+    onMove?.(null);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", end);

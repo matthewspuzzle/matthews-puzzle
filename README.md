@@ -57,3 +57,11 @@ src/assets/             Fusion Pixel Font (OFL 1.1)
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Executor and Query Pigeons
+
+The Executor is a block workspace: drag Knowledge Sprites into a script and run it.
+Each level has two Query Pigeons (50 characters each). Arithmetic and unit
+conversions are solved in the browser; other questions go to the keyless tiers of
+Pollinations.AI, then LLM7. Those free services are rate-limited and have no
+uptime guarantee.
