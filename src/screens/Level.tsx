@@ -12,6 +12,7 @@ import { DELTA, DROP_MARKS, drawScene, mapSize, type Dir } from "../game/render"
 import { ask } from "../game/pigeon";
 import type { Look } from "../game/cosmetics";
 import type { Settings } from "../game/settings";
+import Fit from "../ui/Fit";
 import Executor, { type Step } from "../ui/Executor";
 import Book, { WikiBook, newPage, type PageState } from "../ui/Book";
 import Typewriter from "../ui/Typewriter";
@@ -56,7 +57,7 @@ type Props = {
   onRestart: () => void;
   onMenu: () => void;
   onSetup: () => void;
-  layout: { wide: boolean; titled: boolean; tight: boolean };
+  layout: { wide: boolean; labels: boolean; titled: boolean; tight: boolean };
 };
 
 export default function LevelScreen(props: Props) {
@@ -763,6 +764,12 @@ export default function LevelScreen(props: Props) {
   }, [level, size.w, size.h]);
 
   // ---------------------------------------------------------- pieces
+  // the controls may take whatever the map does not need
+  const hudRoom = (box: HTMLElement) => {
+    const stage = box.parentElement!;
+    const map = Math.max(90 * unit, stage.clientHeight * (props.layout.wide ? 0.4 : 0.3));
+    return stage.clientHeight - map - 4 * unit;
+  };
   const onMapUp = (e: React.PointerEvent) => {
     const from = tap.current;
     tap.current = null;
@@ -858,6 +865,7 @@ export default function LevelScreen(props: Props) {
   if (view?.kind === "look")
     overlay = (
       <div className="veil look">
+        <Fit className="fill">
         <div className="look-center" role="dialog" aria-modal="true">
           <div className="paper">
             <i className="pin" />
@@ -866,6 +874,7 @@ export default function LevelScreen(props: Props) {
           {recall}
           <Btn silent autoFocus onClick={closeView}>{t("lookAway")}</Btn>
         </div>
+        </Fit>
       </div>
     );
   else if (view?.kind === "book" && view.op === "wiki")
@@ -957,11 +966,11 @@ export default function LevelScreen(props: Props) {
     <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight")}>
       <header className="top">
         {props.layout.titled && <h1>{t("title")}</h1>}
-        <span className="turn">{t("level", level.id)} · {capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`}</span>
+        <span className="turn"><span>{t("level", level.id)}</span><span>{capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`}</span></span>
         <nav>
-          <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.wide && t("menu")}</Btn>
-          <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.wide && t("setup")}</Btn>
-          <Btn aria-label={t("restart")} onClick={restart}><Icon name="again" />{props.layout.wide && t("restart")}</Btn>
+          <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.labels && t("menu")}</Btn>
+          <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.labels && t("setup")}</Btn>
+          <Btn aria-label={t("restart")} onClick={restart}><Icon name="again" />{props.layout.labels && t("restart")}</Btn>
         </nav>
       </header>
       <div className="board">
@@ -971,10 +980,11 @@ export default function LevelScreen(props: Props) {
               <canvas ref={canvas} width={size.w} height={size.h} className="pixelated" role="img" aria-label={level.name[lang === "zh" ? 1 : 0]} />
             </div>
           </div>
+          <Fit className="hud" room={hudRoom}>
           {(!props.layout.wide || window.matchMedia("(pointer: coarse)").matches) && (
             <div className="pad">
               {(["left", "up", "down", "right"] as Dir[]).map((d) => (
-                <Btn silent key={d} aria-label={`${t("walk")} ${d}`} onClick={() => move(d)}><Icon name={d} /></Btn>
+                <Btn silent key={d} aria-label={`${t("walk")} ${t(d)}`} onClick={() => move(d)}><Icon name={d} /></Btn>
               ))}
             </div>
           )}
@@ -1012,6 +1022,7 @@ export default function LevelScreen(props: Props) {
               </Btn>
             </section>
           </div>
+          </Fit>
         </main>
         <Executor
           lang={lang}
@@ -1046,12 +1057,14 @@ export default function LevelScreen(props: Props) {
       {s.phase === "play" && overlay}
       {s.phase === "over" && (
         <div className="end">
+          <Fit className="fill">
           <div className="splash">
             <Art rows={GAME_OVER_ART[s.lost]} n={3} className="culprit" />
             <h2 className="big-text">{t("gameOver")}</h2>
             <p>{s.lost === "tries" ? t("outOfTries") : t("kickedDoorEnd")}</p>
             <Btn big autoFocus onClick={restart}>{t("tryAgain")}</Btn>
           </div>
+          </Fit>
         </div>
       )}
     </div>

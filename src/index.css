@@ -3,7 +3,8 @@
 
 /* Everything is measured in --u, one game pixel. No curves, no blur, no diagonals. */
 :root { --u: 2px; --bg: #000; --fg: #fff; --ibg: #fff; --ifg: #000; }
-html, body { margin: 0; background: #000; overscroll-behavior: none; }
+html, body { margin: 0; background: #000; overscroll-behavior: none; overflow: hidden; }
+body { position: fixed; inset: 0; }
 body { overflow-wrap: break-word; font-family: "Fusion Pixel 12px Proportional TC", monospace; font-size: calc(var(--u) * 12); line-height: calc(var(--u) * 16); }
 *, ::before, ::after {
   font-synthesis: none; -webkit-font-smoothing: none; text-rendering: optimizeSpeed; -webkit-tap-highlight-color: transparent;
@@ -17,7 +18,7 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
 .art { flex: none; display: block; }
 .pixelated { image-rendering: pixelated; display: block; }
 
-.root { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--fg);
+.root { height: var(--vh, 100dvh); display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--fg);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .root.negative { --bg: #fff; --fg: #000; --ibg: #000; --ifg: #fff; }
 .negative canvas { filter: invert(); }
@@ -353,4 +354,105 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
   0% { translate: 0 calc(var(--u) * -3); }
   35% { translate: 0 var(--u); background-color: var(--fg); color: var(--bg); }
   65% { translate: 0 0; box-shadow: inset 0 0 0 var(--u) var(--fg), calc(var(--u) * -4) 0 0 calc(var(--u) * -1) var(--fg), calc(var(--u) * 4) 0 0 calc(var(--u) * -1) var(--fg); }
+}
+
+/* ---------- everything stays inside the window ---------- */
+.fit { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fit-in { display: flex; flex-direction: column; flex: none; min-width: 0; }
+.fit.fill { flex: 1; align-self: stretch; width: 100%; height: 100%; }
+.fit.fill > .fit-in { margin-block: auto; align-items: center; }
+.fit.fill > .fit-in > * { flex: none; }
+.front, .end, .owl, .veil.look { overflow: hidden; }
+.front-inner { margin: 0; }
+.front .fit-in { padding-bottom: calc(var(--u) * 4); }
+.end > .fit .splash { margin: 0; max-width: 100%; }
+.look-center { margin: 0; }
+.owl-card { margin: 0; }
+
+.veil { grid-template-rows: minmax(0, 1fr); height: var(--vh, 100%); bottom: auto; }
+.veil > .fit.fill { width: 100%; height: 100%; }
+.window { max-height: none; }
+.window.wide, .window.wide.type-window { height: auto; }
+.window-body > .scroll.grow { flex: none; overflow: visible; }
+.veil .fit-in { padding-block: calc(var(--u) * 3); }
+
+.window.setup-window { width: min(100%, calc(var(--u) * 440)); }
+.setup-grid { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.setup-grid > .stack-list { flex: 1 1 calc(var(--u) * 190); min-width: 0; gap: calc(var(--u) * 7); }
+.location { border-top: 0; padding-top: 0; }
+.setup-grid > .stack-list + .stack-list .location { border-top: var(--u) solid var(--fg); padding-top: calc(var(--u) * 6); }
+.places { display: flex; flex-direction: column; flex: none; gap: calc(var(--u) * 3); max-height: calc(var(--u) * 110); padding: var(--u) var(--u) calc(var(--u) * 4); }
+
+.credits { display: flex; flex-direction: column; gap: calc(var(--u) * 7); margin: 0; padding: calc(var(--u) * 8); }
+.credits dt { border-bottom: var(--u) solid var(--fg); }
+.credits dd { margin: calc(var(--u) * 2) 0 0; }
+
+/* level: the map flexes, the controls under it refit, the board never scrolls */
+.game { overflow: hidden; }
+.turn { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: calc(var(--u) * 10); }
+.stack .board, .wide .stage { overflow: hidden; }
+.stack .stage { flex: 0 0 64%; min-height: 0; }
+.stack .executor { flex: 1 1 0; min-height: 0; }
+.stack .mapview, .wide .mapview { flex: 1 1 0; height: auto; min-height: 0; }
+.hud { flex: none; width: 100%; }
+.hud > .fit-in { align-items: center; gap: var(--u); }
+.hud > .fit-in > * { max-width: 100%; }
+.exec-body .scroll > .fit { flex: none; }
+
+/* books: the memory panel moves beside the book when the window is short and wide */
+.book-veil { overflow: hidden; }
+.book { min-height: 0; }
+.book-side { flex: none; width: 100%; }
+.book-side > .fit-in { align-items: center; width: 100%; }
+@media (orientation: landscape) and (max-height: 700px) {
+  .book-veil { flex-direction: row; justify-content: center; align-items: center; gap: calc(var(--u) * 8); }
+  .book { flex: 1 1 0; min-width: 0; height: 100%; }
+  .book-side { width: 36%; }
+}
+@media (max-height: 420px) {
+  .book-top, .book-nav { padding-block: var(--u) calc(var(--u) * 3); }
+}
+
+/* all fourteen sprites on show: two columns where one would not fit */
+.pal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 92), 1fr)); }
+.pal-row { min-width: 0; }
+.stack .exec-body { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+.stack .col-head { padding: 0; }
+.stack .pal-list { padding-bottom: calc(var(--u) * 4); }
+.stack .steps { padding-bottom: calc(var(--u) * 6); }
+.stack .script-tools { gap: calc(var(--u) * 3); padding-block: calc(var(--u) * 2) calc(var(--u) * 4); }
+@media (orientation: landscape) and (max-height: 700px) {
+  .wide .executor { flex-basis: clamp(calc(var(--u) * 250), 46vw, calc(var(--u) * 320)); }
+  .wide .exec-body { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
+  .wide .pal-list { padding-bottom: calc(var(--u) * 4); }
+}
+
+/* phones: a script column wide enough for whole words, and a one-row toolbar */
+.stack .exec-body { grid-template-columns: minmax(0, 2.4fr) minmax(calc(var(--u) * 76), 1fr); }
+.stack .stage { flex-basis: 61%; }
+.stack .toolbar { gap: calc(var(--u) * 2) calc(var(--u) * 4); padding-bottom: 0; }
+.stack .cells { gap: var(--u); }
+.stack .cell { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
+.stack .step, .wide .step { padding-right: var(--u); gap: 0; }
+.stack .step .brick-main { gap: calc(var(--u) * 2); padding-inline: calc(var(--u) * 2); }
+.stack .step .brick-icon { display: none; }
+.stack .steps { padding-inline: calc(var(--u) * 3); }
+.stack .script-tools .px-face { padding-inline: calc(var(--u) * 2); }
+.script .brick-text > span { overflow-wrap: normal; word-break: keep-all; }
+.script .brick-text { font-size: calc(var(--u) * 12); }
+
+/* small screens: slightly tighter sprite bricks, names never split */
+.pal-list { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 97), 1fr)); }
+.pal .brick-main { gap: calc(var(--u) * 3); padding-inline: calc(var(--u) * 3); overflow-wrap: normal; }
+@media (max-height: 700px) {
+  .pal-list { gap: calc(var(--u) * 2) calc(var(--u) * 3); padding-block: calc(var(--u) * 2); }
+  .brick.pal { min-height: calc(var(--u) * 17); }
+  .brick.pal .brick-main { padding-block: var(--u) 0; }
+  .pal-row .px-btn.mini { min-height: calc(var(--u) * 13); }
+  .col-head { padding: 0; }
+}
+@media (orientation: landscape) and (max-height: 700px) {
+  .wide .exec-body { grid-template-columns: minmax(0, 2.4fr) minmax(calc(var(--u) * 76), 1fr); }
+  .wide .step .brick-icon { display: none; }
+  .wide .steps { padding-inline: calc(var(--u) * 3); }
 }

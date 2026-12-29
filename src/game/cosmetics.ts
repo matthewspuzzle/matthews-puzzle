@@ -11,10 +11,10 @@ const NONE = L(0);
 
 export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?: Wear }[]> = {
   hat: [
-    { id: "none", name: ["NONE", "無"] },
+    { id: "none", name: ["BARE", "不戴"] },
     {
       id: "cap",
-      name: ["CAP", "棒球帽"],
+      name: ["BALL CAP", "鴨舌帽"],
       wear: {
         down: L(0, "......OOOO......", "....OOXXXXOO....", "...OXXXOOXXXO...", "...OXXXXXXXXO...", "..OOOOOOOOOOOO..", "...XXXXXXXXXX..."),
         up: L(0, "......OOOO......", "....OOXXXXOO....", "...OXXXXXXXXO...", "...OXXXXXXXXO...", "...OOOOXXOOOO..."),
@@ -23,35 +23,35 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "top",
-      name: ["TOP HAT", "高禮帽"],
+      name: ["TALL HAT", "大禮帽"],
       wear: all(L(-5, "....OOOOOOOO....", "....OXXXXXXO....", "....OXXXXXXO....", "....OXXXXXXO....", "....OOOOOOOO....", "....OXXXXXXO....", "....OXXXXXXO....", ".OOOOOOOOOOOOOO.", "...XXXXXXXXXX...")),
     },
     {
       id: "beanie",
-      name: ["BEANIE", "毛帽"],
+      name: ["WOOL CAP", "針織帽"],
       wear: all(L(-2, ".......OO.......", "......OOOO......", "....OOOOOOOO....", "...OXOXOXOXXO...", "...OXOXOXOXXO...", "..OOOOOOOOOOOO..", "...XXXXXXXXXX...")),
     },
     {
       id: "crown",
-      name: ["CROWN", "王冠"],
+      name: ["TIARA", "皇冠"],
       wear: all(L(-2, "...O...OO...O...", "...OO.OOOO.OO...", "...OOOOOOOOOO...", "...OOXOOXOOXO...", "...OOOOOOOOOO...", "...XXXXXXXXXX...")),
     },
     {
       id: "wizard",
-      name: ["WIZARD", "巫師帽"],
+      name: ["MAGE HAT", "法師帽"],
       wear: all(L(-7, "........O.......", ".......OXO......", ".......OXO......", "......OXXXO.....", "......OXOXO.....", ".....OXXXXXO....", ".....OXXXXXO....", "....OXXOXXXXO...", "....OXXXXXOXO...", ".OOOOOOOOOOOOOO.", "...XXXXXXXXXX...")),
     },
     {
       id: "bow",
-      name: ["BOW", "蝴蝶結"],
+      name: ["RIBBON", "緞帶結"],
       wear: all(L(-1, ".........XX...XX", ".........XOX.XOX", ".........XOOXOOX", ".........XOOOOOX", ".........XOX.XOX", ".........XX...XX")),
     },
   ],
   scarf: [
-    { id: "none", name: ["NONE", "無"] },
+    { id: "none", name: ["BARE", "不戴"] },
     {
       id: "plain",
-      name: ["PLAIN", "素色"],
+      name: ["SOLID", "純色"],
       wear: {
         down: L(8, "....XXXXXXXX....", "...XOOOOOOOOX...", "....XXXXXOOX....", ".........XOOX...", ".........XXXX..."),
         up: L(8, "....XXXXXXXX....", "...XOOOOOOOOX...", "....XXXXXXXX....", "......XOOX......", "......XXXX......"),
@@ -60,7 +60,7 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "stripe",
-      name: ["STRIPED", "條紋"],
+      name: ["STRIPES", "橫紋"],
       wear: {
         down: L(8, "....XXXXXXXX....", "...XOXOXOXOXX...", "....XXXXXOOX....", ".........XXXX...", ".........XOOX...", ".........XXXX..."),
         up: L(8, "....XXXXXXXX....", "...XOXOXOXOXX...", "....XXXXXXXX....", "......XOOX......", "......XXXX......", "......XOOX......"),
@@ -69,7 +69,7 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "long",
-      name: ["VERY LONG", "超長"],
+      name: ["EXTRA LONG", "加長款"],
       wear: {
         down: L(8, "....XXXXXXXX....", "...XOOXXOOXXX...", "....XOOXXOOX....", "....XOOXXOOX....", "....XXXX.XOOX...", ".........XXXX...", ".........XOOX...", ".........XXXX...", ".........XOOX...", "........XOOOX...", "........XOXOX..."),
         up: L(8, "....XXXXXXXX....", "...XOOXXOOXXX...", "....XXXXXXXX....", "......XOOX......", "......XXXX......", "......XOOX......", "......XXXX......", "......XOOX......", "......XXXX......", "......XOOX......", "......XOXO......"),
@@ -78,10 +78,10 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
   ],
   face: [
-    { id: "none", name: ["NONE", "無"] },
+    { id: "none", name: ["BARE", "不戴"] },
     {
       id: "specs",
-      name: ["GLASSES", "眼鏡"],
+      name: ["SPECTACLES", "鏡框"],
       wear: {
         down: L(4, "....XXX..XXX....", "...X...XX...X...", "...X.X.XX.X.X...", "....XXX..XXX...."),
         up: NONE,
@@ -90,7 +90,7 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "shades",
-      name: ["SHADES", "墨鏡"],
+      name: ["SUNNIES", "太陽眼鏡"],
       wear: {
         down: L(5, "...XXXXXXXXXX...", "....XXX..XXX...."),
         up: NONE,
@@ -99,7 +99,7 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "stache",
-      name: ["MOUSTACHE", "鬍子"],
+      name: ["WHISKERS", "八字鬍"],
       wear: {
         down: L(7, ".....XXXXXX.....", "....XX.XX.XX...."),
         up: NONE,
@@ -108,10 +108,10 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
   ],
   cape: [
-    { id: "none", name: ["NONE", "無"] },
+    { id: "none", name: ["BARE", "不戴"] },
     {
       id: "cape",
-      name: ["CAPE", "披風"],
+      name: ["CLOAK", "斗篷"],
       wear: {
         behind: true,
         down: L(9, "..OOXXXXXXXXOO..", ".OXXXXXXXXXXXXO.", ".OXXXXXXXXXXXXO.", "OXXXXXXXXXXXXXXO", "OXXXXXXXXXXXXXXO", "OXXXXXXXXXXXXXXO", "OXXXXXXXXXXXXXXO", "OXXXXXXXXXXXXXXO", "OOOXOOOXXOOOXOOO"),
@@ -121,7 +121,7 @@ export const WARDROBE: Record<Slot, { id: string; name: [string, string]; wear?:
     },
     {
       id: "pack",
-      name: ["BACKPACK", "背包"],
+      name: ["RUCKSACK", "後背包"],
       wear: {
         down: L(9, ".....X....X.....", ".....X....X.....", ".....X....X.....", ".....X....X....."),
         up: L(9, "....XXXXXXXX....", "....XOOOOOOX....", "....XOXXXXOX....", "....XOOOOOOX....", "....XOXOOXOX....", "....XOXXXXOX....", "....XXXXXXXX...."),

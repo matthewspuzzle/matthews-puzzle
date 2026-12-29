@@ -8,6 +8,7 @@ import { useWeather } from "./game/weather";
 import { translate } from "./game/i18n";
 import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
+import Credits from "./ui/Credits";
 import LevelScreen from "./screens/Level";
 import { Customize, Splash, Title } from "./screens/Front";
 
@@ -30,14 +31,14 @@ function measure() {
   const r = Math.max(1, Math.round(u));
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${8 * r}' height='${12 * r}' viewBox='0 0 8 12' shape-rendering='crispEdges'><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0z' fill='black'/><path d='M1 2h1v1h1v1h1v1h1v1h1v1H4v2h1v1H4V9H3V7H2v1H1z' fill='white'/><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0zm1 2v6h1V7h1v2h1v1h1V9H4V7h2V6H5V5H4V4H3V3H2V2z' fill='white' fill-rule='evenodd'/></svg>`;
   root.setProperty("--cursor", `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0, default`);
-  const wide = w / u >= 500;
-  return { wide, titled: w / u >= 470, tight: !wide || w / u < 610 };
+  const wide = w / u >= 500 || (w > h * 1.2 && w / u >= 360);
+  return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610 };
 }
 
 export default function App() {
   const [save, setSave] = useState<Save>(load);
   const [screen, setScreen] = useState<Screen>({ name: "title" });
-  const [modal, setModal] = useState<"setup" | null>(null);
+  const [modal, setModal] = useState<"setup" | "credits" | null>(null);
   const [layout, setLayout] = useState(measure);
   const { settings, look, unlocked } = save;
   const lang = settings.lang;
@@ -53,12 +54,26 @@ export default function App() {
     document.title = lang === "zh" ? "馬修的謎題" : "Matthew's Puzzle";
   }, [lang]);
   useEffect(() => {
-    const resize = () => setLayout(measure());
+    let width = window.innerWidth;
+    const view = window.visualViewport;
+    // the visible height, which an on-screen keyboard shrinks
+    const visible = () => document.documentElement.style.setProperty("--vh", `${view && view.scale === 1 ? view.height : window.innerHeight}px`);
+    const resize = () => {
+      visible();
+      const typing = document.activeElement?.matches("input, textarea");
+      // a keyboard opening must not change the pixel size under the player's finger
+      if (typing && window.innerWidth === width) return;
+      width = window.innerWidth;
+      setLayout(measure());
+    };
+    visible();
     window.addEventListener("resize", resize);
+    view?.addEventListener("resize", visible);
     window.addEventListener("pointerdown", unlockAudio);
     window.addEventListener("keydown", unlockAudio);
     return () => {
       window.removeEventListener("resize", resize);
+      view?.removeEventListener("resize", visible);
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
     };
@@ -95,6 +110,7 @@ export default function App() {
           onNew={newCampaign}
           onCustomize={() => setScreen({ name: "customize" })}
           onSetup={() => setModal("setup")}
+          onCredits={() => setModal("credits")}
         />
       )}
       {screen.name === "customize" && <Customize lang={lang} look={look} onChange={(l) => setSave((v) => ({ ...v, look: l }))} onDone={toTitle} />}
@@ -120,6 +136,7 @@ export default function App() {
           }}
         />
       )}
+      {modal === "credits" && <Credits lang={lang} onClose={() => setModal(null)} />}
       {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} status={sky.status} onRetry={sky.retry} />}
       </div>
       {owl && <NightOwl lang={lang} state={owl} onState={setOwl} />}

@@ -30,8 +30,9 @@ export function Setup({ settings, onChange, onClose, status, onRetry }: Props) {
     </div>
   );
   return (
-    <Window title={t("setup")} onClose={onClose}>
+    <Window title={t("setup")} onClose={onClose} className="setup-window">
       <div className="scroll grow">
+        <div className="setup-grid">
         <div className="stack-list">
           {toggle(t("sound"), settings.sound, (sound) => onChange({ sound }))}
           <div className="row"><span>{t("volume")}</span><Slider label={t("volume")} value={settings.volume} onChange={(volume) => onChange({ volume })} /></div>
@@ -47,7 +48,10 @@ export function Setup({ settings, onChange, onClose, status, onRetry }: Props) {
               <Btn on={lang === "zh"} onClick={() => onChange({ lang: "zh" })}>繁體中文</Btn>
             </span>
           </div>
+          </div>
+        <div className="stack-list">
           <LocationSetting lang={lang} place={settings.place} status={status} onPlace={(place) => onChange({ place })} onRetry={onRetry} />
+        </div>
         </div>
       </div>
     </Window>

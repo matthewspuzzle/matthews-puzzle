@@ -34,7 +34,7 @@ export default function LocationSetting({ lang, place, status, onPlace, onRetry 
 
   const current =
     place === "off" ? t("notShown")
-    : place !== "auto" ? `${place.name} · ${place.detail}`
+    : place !== "auto" ? [place.name, place.detail].filter(Boolean).join(lang === "zh" ? "，" : ", ")
     : status === "denied" ? t("denied")
     : status === "locating" ? t("locating")
     : t("usingDevice");
@@ -52,12 +52,13 @@ export default function LocationSetting({ lang, place, status, onPlace, onRetry 
         <Btn type="submit">{t("search")}</Btn>
       </form>
       {note && <p role="status">{t(note)}</p>}
+      {results.length > 0 && <div className="places scroll">
       {results.map((p, i) => (
         <Btn key={i} className="place" onClick={() => { onPlace(p); setResults([]); setQuery(""); }}>
           <span><b>{p.name}</b><small>{p.detail}</small></span>
         </Btn>
       ))}
-      <small className="credit">Open-Meteo (CC BY 4.0) · © OpenStreetMap</small>
+      </div>}
     </div>
   );
 }

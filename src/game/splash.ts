@@ -1,310 +1,310 @@
 // Welcome-screen splash lines, "English|繁體中文", 2 to 7 English words each.
 const LINES = `
-a very literal maze puzzle|一個非常照字面的迷宮謎題
-Nice weather, eh?|天氣不錯，對吧？
-Mind the door.|小心那扇門。
-Please do not kick it.|拜託別踢它。
-Knock first. Always.|永遠先敲門。
-The door has feelings.|門也是有感情的。
-Words are heavy. Lift carefully.|字很重，輕拿輕放。
-Punctuation comes along for the ride.|標點會跟著一起走。
-Read it literally.|照字面讀就對了。
-Have you tried looking?|你有看一看嗎？
-The wall says no.|牆說不行。
-Left, probably.|大概是左邊。
-No, the other left.|不，是另一個左邊。
-You are here. Somewhere.|你在這裡。某處。
-Every exit is an entrance.|每個出口都是入口。
-Pigeons do their best.|鴿子盡力了。
-Coo means maybe.|咕咕的意思是也許。
-Now with more bricks.|磚塊大增量。
-Hand-placed pixels inside.|內含手工擺放像素。
-Black, white, and stubborn.|黑白分明又固執。
-Two plus two awaits.|二加二在等你。
-Carry the one.|記得進位。
-Zero is very patient.|零很有耐心。
-Try not to divide by it.|別拿它當除數。
-An inch is 2.54 centimetres.|一英寸是 2.54 公分。
-Units matter. Ask any astronaut.|單位很重要，問太空人。
-Measure twice, answer once.|量兩次，答一次。
-Borrow a number. Return it.|借個位，記得還。
-Infinity is closed today.|無限大今日公休。
-Seven ate nine, allegedly.|據說七把九吃了。
-Petrichor, anyone?|聞到雨後泥土香了嗎？
-Defenestration: not an option here.|丟出窗外？這裡沒窗。
-Sonder: everyone has a maze.|眾生各有各的迷宮。
-Susurrus of turning pages.|翻頁的沙沙聲。
-Apricity: warmth of winter sun.|冬日暖陽最可愛。
-Crepuscular and proud.|晨昏出沒，理直氣壯。
-Bumfuzzled? Read the wiki.|一頭霧水？翻翻百科。
-Collywobbles are perfectly normal.|肚子裡七上八下很正常。
-Absquatulate through the exit.|從出口溜之大吉。
-Widdershins also works.|逆時針走也行。
-Deasil does it.|順時針走走看。
-Lollygagging is permitted.|歡迎摸魚。
-Kerfuffle at the typewriter.|打字機前一陣騷動。
-Snollygoster-free since day one.|自始至終沒有政客。
-Gobbledygook not accepted.|恕不接受胡言亂語。
-Skedaddle responsibly.|開溜請有分寸。
-Flibbertigibbet at large.|話匣子在逃中。
-Nudiustertian means two days ago.|大前天之前是哪天？
-Overmorrow, perhaps.|後天再說吧。
-Ereyesterday was fine too.|前天也不錯。
-Sesquipedalian words cost extra.|長單字另外收費。
-Borborygmus detected. Snack?|肚子叫了，吃點心？
-Phosphenes not included.|不附贈眼冒金星。
-Tittle: the dot on i.|i 上那一點有名字。
-Aglet appreciation society.|鞋帶頭鑑賞協會。
-Interrobang: asking and shouting.|又問又喊的標點。
-Ampersand & friends.|＆ 和它的朋友們。
-Ineffable, yet typeable.|難以言喻，但打得出來。
-Vellichor in the book pile.|舊書店的淡淡鄉愁。
-Zemblanity is not serendipity.|倒楣不是緣分。
-Serendipity has entered the maze.|好運走進了迷宮。
-Ultracrepidarians, kindly hush.|外行指導內行，噓。
-Quire: 24 sheets of paper.|一刀紙有幾張？
-Sphairistike was early tennis.|網球原本不叫網球。
-Jentacular means breakfast-related.|早餐吃了沒？
-Ask the nearest librarian.|問問最近的圖書館員。
-Books know things.|書懂很多。
-Footnotes welcome.¹|歡迎註腳。¹
-Spoiler: there is a door.|劇透：有一扇門。
-Doors: humanity's thinnest walls.|門：最薄的牆。
-This maze has been swept.|迷宮剛掃過地。
-Dust bunnies remain neutral.|灰塵兔保持中立。
-The floor is just floor.|地板就只是地板。
-Bricks all the way down.|磚塊底下還是磚塊。
-Lost is a direction.|迷路也是一種方向。
-Follow the left wall. Or don't.|靠左走，或不要。
-Theseus brought string.|忒修斯有帶線。
-The Minotaur is on holiday.|牛頭人休假中。
-Ariadne says hi.|阿里阿德涅向你問好。
-Right turns are underrated.|右轉被低估了。
-Dead ends build character.|死路磨練心志。
-Cul-de-sac sounds fancier.|「囊底路」比較文雅。
-The long way counts.|繞遠路也算數。
-Retrace your steps.|沿原路走走。
-Breadcrumbs sold separately.|麵包屑另售。
-Map not to scale.|地圖未按比例。
-North is up, usually.|上面通常是北。
-Compass says: keep going.|指南針說：繼續走。
-Your sprites await orders.|精靈們等候指示。
-Looker sees. Feeler feels.|看的看，摸的摸。
-Forgetter forgot something.|遺忘精靈忘了東西。
-Rememberer remembers you.|記憶精靈記得你。
-Kicker needs a hobby.|踢踢精靈該培養嗜好。
-Knocker is very polite.|敲敲精靈很有禮貌。
-Mover wants a stroll.|走走精靈想散步。
-Answerer speaks when marked.|標記了才回答。
-Adder, not the snake.|加法精靈，不是蛇。
-Eight slots, choose wisely.|八格記憶，慎選。
-Thirty tries. No pressure.|三十次，別緊張。
-Scripts save tiny legs.|寫腳本，省腳力。
-Drag, drop, ponder.|拖一拖，想一想。
-Press Q to let go.|按 Q 學會放手。
-Esc: the other exit.|Esc：另一個出口。
-Turn it off and on.|關掉再開看看。
-Have you saved? We have.|存檔了嗎？我們幫你存了。
-Your hat is safe here.|你的帽子很安全。
-Fashion first, maze second.|先穿搭，再走迷宮。
-That scarf suits you.|那條圍巾很適合你。
-Top hat, top thinking.|高禮帽，高智商。
-A crown changes nothing. Wear it.|王冠沒用，但要戴。
-Very long scarf, very safe.|超長圍巾，超有安全感。
-Beanie weather, maybe.|也許是毛帽天。
-Glasses: plus one wisdom.|眼鏡：智慧加一。
-Capes have no known drawbacks.|披風暫無已知缺點。
-Dress for the dead end.|盛裝迎接死路。
-Drink some water.|喝口水吧。
-Unclench your jaw.|放鬆你的下巴。
-Sit up a little.|坐直一點點。
-Blink. You're welcome.|眨眨眼，不客氣。
-Stretch those wrists.|動動手腕。
-Take a deep breath.|深呼吸一下。
-You're doing fine.|你做得很好。
-Hello again, you.|嗨，又是你。
-Good to see you.|很高興見到你。
-Kettle's on.|水燒上了。
-Fancy a biscuit?|要來塊餅乾嗎？
-Have you eaten yet?|吃飽了沒？
-Tea goes well with mazes.|迷宮配茶剛剛好。
-Coffee: liquid perseverance.|咖啡：液態毅力。
-Bubble tea break?|喝杯珍奶休息一下？
-Pineapple bun energy.|菠蘿麵包的力量。
-There is no pineapple inside.|菠蘿麵包沒有菠蘿。
-Sun cake contains no sun.|太陽餅裡沒太陽。
-Dumplings solve most things.|水餃能解決多數問題。
-Toast lands butter-side down.|吐司總是奶油面朝下。
-Soup is a warm idea.|熱湯是個好主意。
-Mango season, hopefully.|希望是芒果季。
-Cheese improves the maze.|老鼠表示：需要起司。
-Honey never really spoils.|蜂蜜幾乎不會壞。
-Bananas are technically berries.|香蕉其實算莓果。
-Strawberries technically are not.|草莓反而不算。
-Octopuses have three hearts.|章魚有三顆心。
-Wombats make cube poop.|袋熊大便是方的。
-Sea otters hold hands.|海獺會牽手睡覺。
-Crows remember faces.|烏鴉記得人臉。
-Snails take the scenic route.|蝸牛走風景路線。
-A group: parliament of owls.|一群貓頭鷹叫「議會」。
-Flamingos stand like it's nothing.|紅鶴單腳站很從容。
-Cats approve of boxes.|貓咪認可紙箱。
-Dogs would kick nothing.|狗狗絕不踢門。
-Tardigrades would survive this.|水熊蟲撐得過去。
-Ants rarely need maps.|螞蟻很少看地圖。
-Frogs sit on answers.|井底之蛙也看天。
-Geese are not invited.|鵝不在受邀名單。
-Somewhere, a capybara relaxes.|某處有隻水豚很放鬆。
-The moon is leaving, slowly.|月亮正在慢慢遠離。
-Venus spins the wrong way.|金星是倒著轉的。
-Saturn would float, theoretically.|理論上土星浮得起來。
-Light from the sun: eight minutes.|陽光走了八分鐘才到。
-Look up sometime.|有空抬頭看看。
-Clouds weigh quite a lot.|雲其實很重。
-Is it raining yet?|下雨了沒？
-Bring an umbrella, maybe.|也許帶把傘。
-Socks and sandals weather?|今天適合襪子配涼鞋？
-Humid with a chance of riddles.|潮濕，局部有謎題。
-Forecast: mostly puzzles.|預報：多謎時晴。
-Fog of thought, clearing.|腦霧逐漸散去。
-Typhoon day? Stay in.|颱風天就待在家。
-Snow day logic.|下雪天的邏輯。
-Sunscreen, even when cloudy.|陰天也要防曬。
-Is that thunder or bricks?|是打雷還是磚頭？
-Monday-proof since forever.|不怕星期一。
-Friday feeling, any day.|天天都像星期五。
-It's always puzzle o'clock.|現在是解謎時間。
-Later is a time too.|晚點也是一種時間。
-Time flies. Pigeons too.|光陰似箭，鴿子也是。
-Tomorrow you'll be wiser.|明天的你更聰明。
-Yesterday's maze, today's hallway.|昨日迷宮，今日走廊。
-Patience, then more patience.|耐心，再多一點耐心。
-Slow is smooth.|慢就是穩。
-Small steps still count.|小步也是步。
-Think, then walk.|想好再走。
-Walk, then think. Also valid.|邊走邊想也行。
-Curiosity opened more doors.|好奇心開過更多門。
-Wrong answers are data.|答錯也是資料。
-Nobody saw that.|沒人看到啦。
-Almost had it.|差一點點。
-Plot twist: more walls.|劇情反轉：更多牆。
-Easier said than walked.|說比走容易。
-Simple, not easy.|簡單，但不容易。
-Obvious in hindsight.|事後看很明顯。
-The clue was there.|線索一直都在。
-Check behind the obvious.|看看顯而易見的背後。
-Words, words, words.|字、字、還是字。
-Spaces separate. Nothing else does.|只有空格能分開詞。
-Commas cling on.|逗號黏得很緊。
-That period is yours now.|那個句號歸你了。
-Question marks tag along?|問號也跟來了？
-Semicolons; fashionably late.|分號；姍姍來遲。
-The Oxford comma stays.|牛津逗號留下。
-Typos build character.|錯字也有個性。
-Ink smells like decisions.|墨水聞起來像決定。
-Ding! End of line.|叮！到行尾了。
-Carriage, returned.|打字滑架歸位。
-No autocorrect here. Good luck.|沒有自動校正，保重。
-The quick brown fox passed.|快速棕狐剛路過。
-Sphinx of black quartz approves.|黑石英獅身人面像認可。
-Paper remembers everything.|紙什麼都記得。
-Draw a little something.|畫點什麼吧。
-Your doodle is art.|你的塗鴉就是藝術。
-Origami not yet supported.|暫不支援摺紙。
-Mind the paper cuts.|小心被紙割傷。
-Pigeon mail: proudly unhurried.|飛鴿傳書，慢慢來。
-Air mail, very literally.|名副其實的航空信。
-Feed your local imagination.|餵養你的想像力。
-Imagination: batteries not required.|想像力免裝電池。
-Made of ones and zeros.|由一和零組成。
-No pixels were harmed.|沒有像素受傷。
-Few doors were harmed.|只有少數門受傷。
-Runs on curiosity.|以好奇心驅動。
-Gluten-free maze.|本迷宮不含麩質。
-Contains traces of logic.|含有微量邏輯。
-May contain riddles.|可能含有謎語。
-Some assembly required.|需要自行組裝。
-Batteries of wit required.|請自備機智。
-Terms and conditions: be nice.|使用條款：要友善。
-Now in Traditional Chinese!|也有英文版喔！
-Sounds better with sound.|開聲音更好玩。
-Try inverting the colours.|試試黑白反轉。
-Retro, like your calculator.|復古得像老計算機。
-One bit, many feelings.|一位元，百感交集。
-Pixel perfect, mostly.|像素完美，大致上。
-Square by design.|方方正正，刻意的。
-Curves are not allowed.|禁止曲線。
-Corners everywhere. Mind your elbows.|到處是角，小心手肘。
-Old school, new puzzle.|老派畫風，新鮮謎題。
-Insert coin? No need.|投幣？免了。
-Player one, ready?|一號玩家，準備好了嗎？
-Press start on life.|人生也按開始鍵。
-Side quest: hydrate.|支線任務：喝水。
-Achievement pending: patience.|成就解鎖中：耐心。
-Boss level: the door.|魔王關：那扇門。
-New game, same bricks.|新遊戲，舊磚塊。
-Speedrunners, please wipe your feet.|速通玩家請擦腳。
-Legally distinct labyrinth.|合法的另一座迷宮。
-Certified kick-averse.|反踢門認證。
-Door insurance not included.|不含門的保險。
-Hinges appreciate kindness.|鉸鏈喜歡溫柔。
-Ajar is not a jar.|門半開，不是罐子。
-When is a door not?|門何時不是門？
-Open sesame didn't work.|芝麻開門沒有用。
-Friend, speak and enter.|朋友，說出來就進去。
-Knock knock. Who's there?|叩叩。是誰？
-The key is thinking.|鑰匙是思考。
-Exit, pursued by a pigeon.|退場，後有鴿子追。
-To kick, or not to kick.|踢或不踢，是個問題。
-I think, therefore I maze.|我思故我迷。
-All roads lead to walls.|條條大路通牆壁。
-A journey begins with Mover.|千里之行，始於走路。
-Look before you kick.|三思而後踢。
-Where there's a wall, detour.|山不轉路轉。
-Haste makes dead ends.|欲速則不達。
-Practice makes passage.|熟能生巧，巧能過關。
-Keep calm and count.|保持冷靜，繼續數。
-Stay curious, stranger.|保持好奇，旅人。
-Lovely day for thinking.|今天很適合動腦。
-How's your day going?|今天過得如何？
-Missed you. Sort of.|有點想你。
-The maze missed you too.|迷宮也想你了。
-Wave at the pigeons.|跟鴿子揮揮手。
-Say hi to Matthew.|跟 Matthew 打聲招呼。
-Hand-crafted confusion.|手工製作的困惑。
-Organic, free-range puzzles.|有機放養謎題。
-Freshly baked bricks.|新鮮出爐的磚塊。
-Mildly perplexing since level one.|第一關起微微燒腦。
-Brain warm-up in progress.|大腦暖機中。
-Neurons, assemble!|腦細胞，集合！
-Think inside the box.|框內思考。
-Outside the box: more maze.|框外還是迷宮。
-It's bigger on paper.|紙上看起來比較大。
-You can count on fingers.|用手指數也可以。
-43,721 is still a lot.|43,721 還是很多。
-Six is quite small. Or?|六很小。是嗎？
-How did you get here?|你是怎麼到這裡的？
-There might be a splash text.|這裡或許有句標語。
-You read these? Thank you.|你有在看這些？謝謝。
-This one is rather short.|這句挺短的。
-Another splash, another wonder.|換一句，多一份驚喜。
-Tap me for another.|點我換一句。
-This message will self-replace.|本訊息即將自動更換。
-Three hundred of us here.|我們一共三百句。
-You found a rare one?|抽到稀有款了嗎？
-Not the last line.|這不是最後一句。
-Night is for sleeping, mostly.|夜晚基本上是用來睡的。
-Early bird finds the exit.|早起的鳥兒找到出口。
-Leave the light on.|留盞燈吧。
-Halfway there is still somewhere.|走到一半也算有進展。
-A mountain is patient too.|山也很有耐心。
-Rivers never ask for directions.|河流從不問路。
-Trees grow without tutorials.|樹長大不用看教學。
-Lichen: two friends, one rock.|地衣：兩個朋友一塊石頭。
-Moss enjoys the quiet.|苔蘚喜歡安靜。
-Hum a small tune.|哼首小曲吧。
-Whistle while you wander.|邊逛邊吹口哨。
-Today's lucky number: eight.|今日幸運數字：八。
+a maze puzzle taken quite literally|一個字面上說到做到的迷宮謎題
+Pleasant weather, right?|今天天氣挺好吧？
+Watch out for that door.|留神那扇門。
+Kindly refrain from kicking it.|請別用腳踹它。
+Always knock before anything else.|凡事之前先敲門。
+That door can get upset.|那扇門會難過的。
+Handle heavy words with care.|文字沉重，請小心搬運。
+Words bring their punctuation with them.|詞語會帶著標點一起走。
+Take every word at face value.|每個字都照原意看。
+Did you try a look?|試過用眼睛看了嗎？
+The wall has refused.|牆拒絕了你。
+Probably to the left.|八成在左邊吧。
+I meant your other left.|我說的是另一邊的左。
+You are somewhere, right here.|你就在這裡的某個地方。
+Each way out leads in somewhere.|出口的另一面就是入口。
+The pigeons try very hard.|鴿子們很努力了。
+A coo could mean yes.|咕一聲，或許是好。
+Extra bricks now included.|現在附贈更多磚塊。
+Each pixel placed by hand.|像素顆顆親手擺放。
+Stubbornly black and white.|固執地只用黑白。
+Two plus two is waiting.|二加二正等著你。
+Remember to carry the one.|別忘了進那個一。
+Zero can wait all day.|零可以等上一整天。
+Avoid using zero as divisor.|除法別用零來除。
+One inch equals 2.54 centimetres.|2.54 公分剛好是一英寸。
+Ask astronauts why units matter.|單位多重要，太空人最懂。
+Check twice before you answer.|開口之前先量兩遍。
+If you borrow numbers, repay them.|跟高位借了數，要記得還。
+Infinity has taken today off.|無限大今天請假。
+Rumour says seven ate nine.|聽說七把九給吞了。
+Smell that rain on soil?|雨打泥土的香味，聞到沒？
+No windows here for defenestration.|想扔出窗外？這裡沒有窗。
+Sonder: every stranger walks a maze.|路上每個人都有自己的迷宮。
+Hear the pages rustle softly.|聽，書頁沙沙作響。
+Enjoy apricity, the winter sun's warmth.|冬天曬太陽最舒服。
+Proudly active at twilight.|我就愛清晨和黃昏。
+Feeling bumfuzzled? Try the wiki.|搞不懂？去看看百科。
+A case of collywobbles is fine.|緊張到肚子打結很正常。
+Absquatulate by way of the exit.|走出口，快閃吧。
+Going widdershins works as well.|反時針繞也可以。
+Try going deasil.|不妨順時針繞繞看。
+Feel free to lollygag.|想慢慢晃也可以。
+The typewriter caused a kerfuffle.|打字機那邊鬧哄哄的。
+Snollygosters have never been allowed.|投機政客一向不得入內。
+We turn gobbledygook away.|亂七八糟的話一概不收。
+Please skedaddle with care.|要溜請小心。
+A flibbertigibbet is on the loose.|有個多嘴鬼跑出來了。
+Nudiustertian: from the day before yesterday.|前天的事，叫得出名字嗎？
+Maybe the day after tomorrow.|後天再看看吧。
+The day before yesterday was nice.|大前天其實也不賴。
+Sesquipedalian words carry a surcharge.|字太長要加價喔。
+I heard borborygmus. Hungry?|咕嚕聲耶，餓了嗎？
+Seeing stars costs extra.|眼冒金星要另外算。
+The dot over i: tittle.|小寫 i 的點有自己的名字。
+The Aglet Admirers Club.|鞋帶尾端愛好者俱樂部。
+An interrobang shouts its questions.|驚嘆問號，邊問邊喊。
+The ampersand and its pals.|＆ 與它的好夥伴。
+Words fail, yet keys work.|說不出口，卻敲得出來。
+That book pile smells of vellichor.|聞到舊書的懷念氣味。
+Bad luck differs from serendipity.|壞運和巧遇是兩回事。
+Lucky chance just walked in.|意外的好運進場了。
+Self-appointed experts, please hush.|不懂裝懂的請安靜。
+A quire holds 24 sheets.|一刀紙到底幾張？
+Tennis began life as Sphairistike.|網球最早有個怪名字。
+Jentacular describes things about breakfast.|你吃過早飯了嗎？
+Your closest librarian can help.|去請教附近的館員吧。
+Books are full of knowledge.|書裡什麼都有。
+We accept footnotes.¹|附註照收。¹
+Spoiler alert: a door exists.|先透露一下：有門。
+A door is a thin wall.|門就是特別薄的牆。
+Someone swept this maze recently.|這座迷宮剛打掃過。
+The dust bunnies take no side.|灰塵球誰也不幫。
+That floor is an ordinary floor.|腳下就是普通地板。
+Under the bricks sit more bricks.|磚下面還是磚。
+Being lost still counts as direction.|走丟了也是一個方向。
+Hug the left wall, or don't.|貼著左牆走，不貼也行。
+Theseus remembered his string.|忒修斯記得帶線球。
+The Minotaur went on vacation.|牛頭怪放假去了。
+Ariadne sends her greetings.|阿里阿德涅托我問好。
+Give right turns more credit.|右轉值得更多掌聲。
+Dead ends make you tougher.|撞死路會讓人變強。
+Cul-de-sac sounds rather posh.|叫「死胡同」不如叫「盡頭巷」。
+Long detours still count.|兜遠路也一樣算。
+Try walking back the same way.|順著來路倒回去看看。
+Breadcrumbs cost extra.|麵包屑要另外買。
+This map ignores scale.|本地圖不講比例。
+Up usually means north.|地圖上方多半是北。
+The compass advises you continue.|羅盤建議你繼續前進。
+The sprites are awaiting instructions.|精靈們正等你下令。
+Looker looks while Feeler feels.|觀看的看，觸覺的摸。
+Forgetter has misplaced something.|遺忘精靈又忘東忘西。
+Rememberer still remembers you.|記憶精靈沒忘記你。
+Kicker could use a new hobby.|踢踢精靈該找個新興趣。
+Knocker has lovely manners.|敲敲精靈非常客氣。
+Mover fancies a little walk.|走走精靈想出去逛逛。
+Mark something and Answerer speaks.|先標記，回答精靈才開口。
+Adder here does sums, no fangs.|這位加法精靈不會咬人。
+You get eight slots. Pick carefully.|只有八格，挑著放。
+Thirty moves. Take it easy.|三十步而已，放輕鬆。
+Scripts spare those little legs.|寫好指令，腿就輕鬆。
+Drag it, drop it, think.|拖過去，放下來，再想想。
+Tap Q to release it.|想放手就按 Q。
+Esc is another way out.|按 Esc 也能脫身。
+Try switching it off and on.|重開一次試試。
+Saving? Already handled for you.|進度我們已經替你存好。
+We keep your hat safe.|帽子幫你保管得好好的。
+Get dressed first, then explore.|先打扮，再闖迷宮。
+That neckwear looks great on you.|你圍這條很好看。
+A tall hat lifts thinking.|帽子高，想法也高。
+The crown does nothing. Wear it.|皇冠沒功能，照戴。
+An extra long scarf feels safe.|圍巾夠長，心裡就踏實。
+Could be wool cap weather.|今天可能適合戴毛帽。
+Spectacles add one wisdom point.|戴上眼鏡，智力加一。
+Cloaks have no reported downsides.|斗篷目前查無缺點。
+Look sharp for dead ends.|走進死路也要體面。
+Have a sip of water.|記得喝口水。
+Let your jaw relax.|下巴別咬那麼緊。
+Straighten your back a bit.|背稍微挺一挺。
+Remember to blink. My pleasure.|記得眨眼，不用謝。
+Give your wrists a stretch.|手腕轉一轉。
+Breathe in nice and deep.|慢慢吸一大口氣。
+You are doing well.|你表現得不錯。
+Oh, you again. Hello.|哎呀，你回來啦。
+Nice to have you here.|見到你真好。
+The kettle is heating.|熱水在煮了。
+Care for a biscuit?|吃片餅乾嗎？
+Did you get some food?|吃過飯了嗎？
+Mazes pair nicely with tea.|走迷宮最適合配茶。
+Coffee is persistence in a cup.|咖啡就是杯裝的堅持。
+Time for bubble tea?|來杯珍珠奶茶嗎？
+Powered by pineapple buns.|菠蘿包給你力氣。
+Pineapple buns contain no pineapple.|菠蘿包裡找不到菠蘿。
+There's no sun in sun cakes.|太陽餅不含太陽。
+Most troubles yield to dumplings.|大部分煩惱吃水餃就好。
+Toast tends to land buttered-side down.|麵包掉地總是抹醬那面。
+Warm soup sounds lovely.|喝碗熱湯不錯。
+Here's hoping for mango season.|盼著芒果上市。
+A maze improves with cheese.|有起司的迷宮更棒。
+Honey can keep almost forever.|蜂蜜放很久也不壞。
+Botanists count bananas as berries.|植物學上香蕉是漿果。
+Botanists don't count strawberries.|草莓卻不算漿果。
+An octopus has three hearts.|章魚擁有三個心臟。
+Wombats leave cube-shaped droppings.|袋熊拉出方塊便便。
+Sea otters sleep holding paws.|海獺牽著手漂著睡。
+Crows can recognise your face.|烏鴉認得你的臉。
+Snails prefer the slow, pretty way.|蝸牛偏愛慢慢看風景。
+Owls gather in a parliament.|貓頭鷹成群叫作「議會」。
+Flamingos balance on one leg easily.|紅鶴金雞獨立超輕鬆。
+Boxes have feline approval.|紙箱通過貓咪認證。
+A dog would never kick.|狗狗從來不踹東西。
+A tardigrade could handle this.|換水熊蟲一定沒事。
+Ants seldom consult maps.|螞蟻幾乎不用地圖。
+Frogs can perch on answers.|青蛙可能正坐在答案上。
+Geese did not get invitations.|大鵝沒收到邀請函。
+A capybara is relaxing somewhere.|不知哪裡有水豚在發呆。
+The moon drifts slowly away.|月球一年年走遠。
+Venus rotates backwards.|金星自轉方向相反。
+In theory, Saturn would float.|土星理論上能浮在水上。
+Sunlight takes eight minutes here.|陽光八分鐘抵達地球。
+Glance at the sky sometime.|找時間抬頭看天。
+A cloud is surprisingly heavy.|一朵雲重得嚇人。
+Has the rain started?|開始下雨了嗎？
+An umbrella might be wise.|出門帶傘比較保險。
+Is it a socks-and-sandals day?|涼鞋穿襪子的好日子？
+Humid, with riddles likely.|濕度高，可能出現謎語。
+Today's outlook is mainly puzzles.|今日氣象：謎題居多。
+Your brain fog is lifting.|腦袋的霧正在散開。
+Typhoon outside? Stay indoors.|颱風來了別出門。
+Think the snow day way.|用停課日的方式思考。
+Wear sunscreen under clouds too.|多雲也記得擦防曬。
+Was that thunder, or bricks?|剛剛是雷聲還是磚聲？
+Mondays have no effect here.|星期一傷不了這裡。
+Any day can feel like Friday.|哪天都能當週五過。
+The clock says puzzle time.|時鐘指向解謎時刻。
+Later also counts as a time.|「等一下」也算個時間。
+Time and pigeons both fly.|時間飛逝，鴿子也飛走。
+Tomorrow brings a wiser you.|到了明天你會更聰明。
+An old maze becomes a hallway.|走熟的迷宮就像走廊。
+Be patient, then wait some more.|先耐著性子，再耐一點。
+Go slowly and stay smooth.|慢慢來才走得順。
+Tiny steps add up.|小步子也算前進。
+Think first, then walk.|腳動之前先動腦。
+Walking before thinking also works.|先走再想也說得通。
+Curious people open more doors.|有好奇心，門開得多。
+A wrong answer teaches something.|答錯也能學到東西。
+We saw nothing just now.|剛剛那下沒人看見。
+You were so close.|就差那麼一點。
+Surprise twist: even more walls.|意外發展：牆又變多。
+Walking it takes more than saying.|嘴上說比腳走輕鬆。
+It's simple, though hard.|道理簡單，做起來難。
+Looks obvious after the fact.|回頭看就很清楚。
+The hint sat there all along.|提示從頭到尾都擺著。
+Peek behind the obvious thing.|明擺著的東西後面瞧瞧。
+So many words, words, words.|滿滿都是字啊字。
+Only a space splits words.|分開詞語全靠空格。
+Commas stick to their words.|逗號死黏著前面的詞。
+You now own that period.|句號現在跟你姓了。
+Are question marks coming too?|問號也要一起來嗎？
+Semicolons; late, with style.|分號；遲到得很優雅。
+The Oxford comma remains.|牛津逗號不能刪。
+Typos give writing personality.|打錯字才顯得有個性。
+Ink has the scent of choices.|墨香像是下定決心。
+Ding! You reached the margin.|叮！這行打滿了。
+The carriage has come back.|滑架回到原位了。
+You type without autocorrect. Good luck.|這裡沒有自動修正，加油。
+A quick brown fox went by.|敏捷的棕色狐狸跑過去。
+The black quartz sphinx approves.|黑色石英斯芬克斯點頭了。
+Paper never forgets a thing.|寫在紙上就忘不掉。
+Sketch something small.|隨手畫個小東西。
+Your scribble counts as art.|隨便塗也是作品。
+Paper folding isn't supported yet.|摺紙功能還沒做。
+Beware of paper cuts.|紙邊很利，別割到手。
+Pigeon post takes its time.|鴿子送信，急不得。
+Airmail in the literal sense.|真正在空中飛的信。
+Give your imagination a snack.|給想像力加個點心。
+Imagination needs no batteries.|想像力不用裝電池。
+Built from zeros and ones.|全靠零跟一組成。
+All pixels remain unharmed.|像素全數平安。
+Hardly any doors got hurt.|受傷的門寥寥無幾。
+Powered by your curiosity.|燃料是你的好奇心。
+This maze is gluten-free.|麩質過敏者可放心遊玩。
+Logic may be present in traces.|成分內含少許邏輯。
+Riddles may be included.|內容物或含謎題。
+You assemble some of it.|部分零件請自行組合。
+Please bring your own wits.|腦筋請自備。
+Our one term: be kind.|唯一條款：好好待人。
+Traditional Chinese is available too!|英文版本同樣供應！
+Turn sound on for more.|打開聲音更有味道。
+Give swapped colours a try.|換成黑白互換試試看。
+Calculator-era retro style.|跟舊計算機一樣懷舊。
+One bit holds many feelings.|一個位元裝得下千百種心情。
+Mostly pixel perfect.|像素大致上很完美。
+Squares are a deliberate choice.|方形是故意的。
+No curves allowed in here.|這裡不准有弧線。
+Sharp corners ahead. Watch your elbows.|四處都有稜角，手肘收好。
+An old look, a fresh puzzle.|復古外表，全新難題。
+Keep your coin. Play free.|不用投幣，直接玩。
+Are you ready, player one?|玩家一號就位了嗎？
+Hit start on real life.|現實生活也按下開始。
+Side mission: drink water.|支線目標：補充水分。
+Patience achievement still loading.|「耐心」成就尚未達成。
+The final boss: a door.|大魔王就是一扇門。
+Fresh game, familiar bricks.|遊戲重開，磚塊照舊。
+Wipe your feet first, speedrunners.|趕時間的玩家也要擦鞋。
+A labyrinth, legally its own.|保證原創的迷宮，大概。
+Officially against kicking.|官方認證：拒絕踢門。
+Doors come uninsured here.|本店的門沒有投保。
+Be gentle with the hinges.|對門軸溫柔一點。
+An ajar door holds no jam.|虛掩的門裝不了果醬。
+When does a door stop being one?|什麼時候門就不算門？
+Saying open sesame failed.|喊芝麻開門沒反應。
+Say friend, then come in.|說聲「朋友」就請進。
+Knock, knock. Who is it?|咚咚，哪位？
+Thinking is your key.|動腦就是鑰匙。
+Exit, chased by a pigeon.|下台，一隻鴿子追上來。
+Should one kick, or refrain?|該不該踢，這是個難題。
+I think, so I maze.|我想，故我在迷宮。
+Every road meets a wall.|每條路走到底都是牆。
+Great journeys start with Mover.|遠行從移動者起步。
+Look first, kick later.|先看清楚再出腳。
+Meet a wall, go around.|遇牆就繞道。
+Rushing leads to dead ends.|走太急反而撞死路。
+Practice opens the passage.|多練幾次路就通了。
+Stay calm and keep counting.|沉住氣，接著數。
+Keep wondering, traveller.|過路人，別停止好奇。
+A fine day to think.|天氣好，適合想事情。
+How has today treated you?|你今天過得好嗎？
+We sort of missed you.|我們有一點想念你。
+The maze was missing you.|迷宮一直在等你。
+Give the pigeons a wave.|向鴿子打個招呼。
+Say hello to Matthew.|替我們向 Matthew 問好。
+Confusion, carefully made by hand.|匠人手作的迷惑感。
+Free-range, organic puzzles here.|天然放養的謎題。
+Bricks straight from the oven.|磚塊剛出窯。
+Gently puzzling from level one.|從第一關就有點傷腦。
+Your brain is warming up.|腦筋熱身中。
+Assemble, my neurons!|神經元全體集合！
+Do your thinking inside the box.|就在框框裡想。
+Beyond the box lies more maze.|跳出框框，又是迷宮。
+It looks larger written down.|寫在紙上顯得更大。
+Counting on fingers is allowed.|扳手指算也沒問題。
+43,721 remains a big number.|43,721 依舊很可觀。
+Six is pretty small. Right?|六不大吧。是吧？
+By what route did you arrive?|你是從哪條路過來的？
+A splash line may appear here.|這裡也許會冒出一句話。
+Thanks for reading these lines.|謝謝你連這種小字都看。
+Here is a shortish one.|這一句滿短的。
+New line, new bit of wonder.|新的一句，新的小驚喜。
+Press me for a new one.|按我看下一句。
+This line replaces itself soon.|這句話等等會自己換掉。
+We number three hundred lines.|我們這批共有三百句。
+Is this a rare one?|這張算稀有嗎？
+More lines follow this one.|後面還有好多句。
+Nights are mostly for sleep.|晚上多半該睡覺。
+Early birds reach the exit.|早起的人先找到出口。
+Keep a lamp on.|燈先別關。
+Halfway counts as getting somewhere.|走了一半也是有走到。
+Mountains also know how to wait.|高山同樣很沉得住氣。
+No river stops for directions.|河水從來不找人問路。
+Trees need no tutorial to grow.|樹木自己就會長高。
+Lichen is two partners sharing rock.|地衣是石頭上的合租室友。
+Moss likes things quiet.|青苔偏愛清靜。
+Try humming a little song.|隨口哼一段吧。
+Wander and whistle a while.|散步時吹吹口哨。
+Eight is lucky today.|今天的幸運數字是八。
 `;
 
 export const SPLASH: [string, string][] = LINES.trim().split("\n").map((l) => l.split("|") as [string, string]);

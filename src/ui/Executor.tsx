@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import data from "../game/original.json";
 import { spriteName, translate, type Lang } from "../game/i18n";
 import type { Dir } from "../game/render";
+import Fit from "./Fit";
 import { Art, Btn, Icon, cx } from "./kit";
 import { justDragged, startDrag, unit, type Point } from "./drag";
 
@@ -106,6 +107,7 @@ export default function Executor(p: Props) {
         <div className="palette">
           <h3 className="col-head">{t("sprites")}</h3>
           <div className="scroll grow">
+            <Fit min={0.6} room={(box) => box.parentElement!.clientHeight}>
             <div className="pal-list">
               {SPRITES.map((name) => (
                 <div className="pal-row" key={name}>
@@ -129,6 +131,7 @@ export default function Executor(p: Props) {
                 </div>
               ))}
             </div>
+            </Fit>
           </div>
         </div>
         <div className="script" data-drop="script" ref={zone}>

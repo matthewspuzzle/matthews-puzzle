@@ -28,7 +28,7 @@ const ORIGINAL =
 
 const one: Level = {
   id: 1,
-  name: ["How Did We Get Here?", "我們是怎麼到這裡的？"],
+  name: ["How Did We End Up Here?", "我們是如何來到這裡的？"],
   w: 7,
   h: 5,
   open: new Set(ORIGINAL.split(" ").map((p) => p.split("-").map((c) => `${c[0]},${c[1]}`).join("-"))),
@@ -36,13 +36,13 @@ const one: Level = {
   door: [6, 1],
   exit: [6, 0],
   notes: [
-    { cell: [0, 0], text: ["How did we get here?", "我們是怎麼到這裡的？"] },
+    { cell: [0, 0], text: ["How did we end up here?", "我們是如何來到這裡的？"] },
     // where the way to the door turns left
-    { cell: [6, 2], side: "right", text: ["There might be a door somewhere out here.", "這外面某處或許有一扇門。"] },
+    { cell: [6, 2], side: "right", text: ["A door may be hiding somewhere around here.", "附近某個地方也許藏著一扇門。"] },
   ],
   typewriter: [1, 4],
   drawer: [3, 3],
-  doorText: ["Calculate 2 + 2", "計算 2 + 2"],
+  doorText: ["Compute 2 + 2", "請算出 2 + 2"],
   answers: ["4"],
 };
 
@@ -113,33 +113,33 @@ export const LEVELS: Level[] = [
   one,
   build(
     2,
-    ["Counting and Counting", "數了又數"],
+    ["Count After Count", "一數再數"],
     9,
     6,
     2024,
     [
-      ["Counting, and counting, and counting.", "數了又數，數了又數。"],
-      ["Multiplying is only adding, many many times.", "乘法只是加法，加很多很多次。"],
-      ["The mind gives up after 20. Books do not.", "心智超過 20 就放棄了。書本不會。"],
-      ["43,721 is a lot of fingers.", "43,721 要很多根手指。"],
+      ["Count, then count more, then count again.", "數完再數，數完還要數。"],
+      ["To multiply is to add over and over.", "所謂乘法，就是一遍又一遍地相加。"],
+      ["Past 20 the mind quits, while books carry on.", "超過 20 心智便投降，書本卻能繼續。"],
+      ["Counting 43,721 would take plenty of fingers.", "要數到 43,721，手指可得很多。"],
     ],
-    ["Calculate 1,050,171,368 × 43,721", "計算 1,050,171,368 × 43,721"],
+    ["What is 1,050,171,368 × 43,721", "請算出 1,050,171,368 × 43,721"],
     ["45914542380328"],
   ),
   build(
     3,
-    ["How Big, How Small", "多大，多小"],
+    ["Large or Little", "是大還是小"],
     10,
     7,
     77,
     [
-      ["Six is not very big. Or is it?", "六不算大。還是其實很大？"],
-      ["The same length can wear a bigger number.", "同一段長度可以穿上更大的數字。"],
+      ["Six seems fairly small. Are you sure?", "六看起來挺小，你確定嗎？"],
+      ["One length can be written with a larger number.", "同樣的長度，可以寫成更大的數字。"],
       ["1 in = 2.54 cm", "1 in = 2.54 cm"],
-      ["A number without its unit is half a thought.", "沒有單位的數字只是半個想法。"],
-      ["Inches go in. What comes out?", "英寸進去。出來的是什麼？"],
+      ["A number missing its unit is half an idea.", "缺了單位的數字，意思只說了一半。"],
+      ["You feed in inches. What do you get back?", "放進去的是英寸，拿回來的是什麼？"],
     ],
-    ["Convert 6 in to cm", "把 6 in 換算成 cm"],
+    ["Convert 6 in into cm", "請將 6 in 換算成 cm"],
     ["15.24 cm"],
   ),
 ];

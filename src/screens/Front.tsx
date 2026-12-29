@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { SPLASH, nextSplash } from "../game/splash";
 import { SKY_NAME, type Weather } from "../game/weather";
+import Fit from "../ui/Fit";
 import Backdrop from "../ui/Backdrop";
 import { translate, type Lang } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
@@ -22,6 +23,7 @@ type TitleProps = {
   onNew: () => void;
   onCustomize: () => void;
   onSetup: () => void;
+  onCredits: () => void;
 };
 
 function SplashLine({ lang }: { lang: Lang }) {
@@ -47,6 +49,7 @@ export function Title(p: TitleProps) {
     <div className="front-stage">
       {p.weather && <Backdrop weather={p.weather} />}
       <div className="front">
+        <Fit className="fill">
         <div className="front-inner title-screen">
           <div className="title-head">
             <h1 className="logo">{t("title")}</h1>
@@ -65,6 +68,7 @@ export function Title(p: TitleProps) {
               <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
               <div className="row center">
                 <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
+                <Btn onClick={p.onCredits}>{t("creditsTitle")}</Btn>
               </div>
             </div>
             <div className="level-picks">
@@ -76,10 +80,11 @@ export function Title(p: TitleProps) {
             </div>
           </div>
         </div>
+        </Fit>
       </div>
       {p.weather && (
         <p className="sky-caption">
-          {p.where} · {SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]} {p.weather.temp}°C
+          {p.where}{p.lang === "zh" ? "：" : ": "}{SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]}{p.lang === "zh" ? "，" : ", "}{p.weather.temp}°C
         </p>
       )}
     </div>
@@ -101,6 +106,7 @@ export function Customize({ lang, look, onChange, onDone }: { lang: Lang; look: 
   };
   return (
     <div className="front">
+      <Fit className="fill">
       <div className="front-inner">
         <h1 className="big-text">{t("customize")}</h1>
         <div className="wardrobe">
@@ -136,6 +142,7 @@ export function Customize({ lang, look, onChange, onDone }: { lang: Lang; look: 
           <Btn big autoFocus onClick={onDone}>{t("done")}</Btn>
         </div>
       </div>
+      </Fit>
     </div>
   );
 }
@@ -155,6 +162,7 @@ export function Splash({ lang, look, index, cleared, onEnter, onTitle }: SplashP
   useEffect(() => sfx.splash(), []);
   return (
     <div className="front">
+      <Fit className="fill">
       <div className="front-inner splash">
         {cleared && (
           <div className="cleared">
@@ -179,6 +187,7 @@ export function Splash({ lang, look, index, cleared, onEnter, onTitle }: SplashP
           <Btn big={!level} autoFocus={!level} onClick={onTitle}><Icon name="home" />{t("menu")}</Btn>
         </div>
       </div>
+      </Fit>
     </div>
   );
 }

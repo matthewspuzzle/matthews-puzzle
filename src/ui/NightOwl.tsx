@@ -1,6 +1,7 @@
 // Between 1 and 4 in the morning, local time, the game suggests bed.
 import { useEffect, useState } from "react";
 import { translate, type Lang } from "../game/i18n";
+import Fit from "./Fit";
 import { Art, Btn } from "./kit";
 
 const OWL = [
@@ -52,6 +53,7 @@ export default function NightOwl({ lang, state, onState }: { lang: Lang; state: 
   const time = now.toLocaleTimeString(lang === "zh" ? "zh-Hant-TW" : "en-US", { hour: "numeric", minute: "2-digit" });
   return (
     <div className="owl" role="alertdialog" aria-modal="true" aria-label={t("owlTitle")}>
+      <Fit className="fill">
       <div className="owl-card">
         <Art rows={OWL} n={3} className="culprit" />
         {state === "warn" ? (
@@ -66,12 +68,13 @@ export default function NightOwl({ lang, state, onState }: { lang: Lang; state: 
           </>
         ) : (
           <>
-            <h2 className="owl-title">z z Z</h2>
+            <h2 className="owl-title">Zzz</h2>
             <p>{t("owlAsleep")}</p>
             <Btn onClick={() => onState(null)}>{t("owlWake")}</Btn>
           </>
         )}
       </div>
+      </Fit>
     </div>
   );
 }

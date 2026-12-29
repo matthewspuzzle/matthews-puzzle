@@ -5,6 +5,7 @@ import { sfx } from "../game/audio";
 import data from "../game/original.json";
 import { SPRITE_DESC, WIKI } from "../game/wiki";
 import { spriteName } from "../game/i18n";
+import Fit from "./Fit";
 import { Art, Btn, Icon, Words, cx } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
@@ -20,6 +21,13 @@ type Props = {
   onDrop: () => void;
   onTurnTo: () => void;
   children: ReactNode;
+};
+
+// beside the book it has the full height; under it, what the book can spare
+const sideRoom = (box: HTMLElement) => {
+  const veil = box.parentElement!;
+  const beside = getComputedStyle(veil).flexDirection === "row";
+  return beside ? veil.clientHeight * 0.96 : veil.clientHeight * 0.46;
 };
 
 export default function Book(p: Props) {
@@ -206,13 +214,13 @@ export default function Book(p: Props) {
           )}
         </div>
         <div className="book-nav">
-          {!contents && nav(<><Icon name="left" />{t("entry")}</>, (m) => moveEntry(-m), "previous entry")}
-          {!contents && nav(<Icon name="up" />, (m) => moveRow(-m), "up")}
-          {!contents && nav(<Icon name="down" />, (m) => moveRow(m), "down")}
-          {!contents && nav(<>{t("entry")}<Icon name="right" /></>, (m) => moveEntry(m), "next entry")}
+          {!contents && nav(<><Icon name="left" />{t("entry")}</>, (m) => moveEntry(-m), t("prevEntry"))}
+          {!contents && nav(<Icon name="up" />, (m) => moveRow(-m), t("up"))}
+          {!contents && nav(<Icon name="down" />, (m) => moveRow(m), t("down"))}
+          {!contents && nav(<>{t("entry")}<Icon name="right" /></>, (m) => moveEntry(m), t("nextEntry"))}
         </div>
       </div>
-      <div className="book-side">{p.children}</div>
+      <Fit className="book-side" room={sideRoom}>{p.children}</Fit>
     </div>
   );
 }
@@ -234,7 +242,7 @@ export function WikiBook(p: WikiProps) {
   const [, setTick] = useState(0);
   const list = WIKI[p.lang];
   const spreads = Math.ceil(list.length / 2);
-  const at = p.state.spread;
+  const at = Math.min(p.state.spread, spreads - 1);
   const [contents, setContents] = useState(false);
   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const go = (n: number) => {
@@ -303,12 +311,12 @@ export function WikiBook(p: WikiProps) {
           )}
         </div>
         <div className="book-nav">
-          <Btn silent disabled={at <= 0} aria-label="previous page" onClick={() => go(at - 1)}><Icon name="left" /></Btn>
+          <Btn silent disabled={at <= 0} aria-label={t("prevPage")} onClick={() => go(at - 1)}><Icon name="left" /></Btn>
           <span>{at + 1}/{spreads}</span>
-          <Btn silent disabled={at >= spreads - 1} aria-label="next page" onClick={() => go(at + 1)}><Icon name="right" /></Btn>
+          <Btn silent disabled={at >= spreads - 1} aria-label={t("nextPage")} onClick={() => go(at + 1)}><Icon name="right" /></Btn>
         </div>
       </div>
-      <div className="book-side">{p.children}</div>
+      <Fit className="book-side" room={sideRoom}>{p.children}</Fit>
     </div>
   );
 }

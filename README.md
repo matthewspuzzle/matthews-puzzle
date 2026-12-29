@@ -38,7 +38,7 @@ src/assets/    Fusion Pixel Font (OFL 1.1)
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT. See [LICENSE](./LICENSE).
 
 ## Query Pigeons
 

@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import data from "../game/original.json";
 import { sfx } from "../game/audio";
+import Fit from "./Fit";
 import { tokenize } from "../game/words";
 import { drawCharacter, type Dir } from "../game/render";
 import type { Look } from "../game/cosmetics";
@@ -47,16 +48,18 @@ export function Btn({ silent, on, big, mini, className, onClick, children, ...re
 
 export function Window({ title, onClose, children, wide, className }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
   return (
-    <div className="veil" onPointerDown={(e) => e.target === e.currentTarget && (sfx.down(), onClose())}>
+    <div className="veil" onPointerDown={(e) => !(e.target as Element).closest(".window") && (sfx.down(), onClose())}>
+      <Fit className="fill">
       <div className={cx("window", wide && "wide", className)} role="dialog" aria-modal="true">
         <div className="window-bar">
           <h2>{title}</h2>
-          <Btn mini aria-label="Close" onClick={onClose}>
+          <Btn mini aria-label={document.documentElement.lang === "zh-Hant" ? "關閉視窗" : "Close window"} onClick={onClose}>
             <Icon name="close" />
           </Btn>
         </div>
         <div className="window-body">{children}</div>
       </div>
+      </Fit>
     </div>
   );
 }

@@ -22,14 +22,14 @@ export function skyOf(code: number): Sky {
 }
 
 export const SKY_NAME: Record<Sky, [string, string]> = {
-  clear: ["clear", "晴朗"],
-  cloudy: ["partly cloudy", "多雲"],
-  overcast: ["overcast", "陰天"],
-  fog: ["fog", "有霧"],
-  drizzle: ["drizzle", "毛毛雨"],
-  rain: ["rain", "下雨"],
-  snow: ["snow", "下雪"],
-  storm: ["thunderstorm", "雷雨"],
+  clear: ["clear skies", "天空晴朗"],
+  cloudy: ["some clouds", "有些雲"],
+  overcast: ["grey skies", "天色陰沉"],
+  fog: ["foggy", "起霧了"],
+  drizzle: ["light drizzle", "飄著細雨"],
+  rain: ["rainy", "正在下雨"],
+  snow: ["snowy", "正在下雪"],
+  storm: ["thundery", "雷雨交加"],
 };
 
 async function fetchWeather(lat: number, lon: number, signal: AbortSignal): Promise<Weather> {
@@ -122,7 +122,7 @@ async function openMeteo(query: string, lang: Lang, signal: AbortSignal): Promis
     const region = [...new Set([h.admin2, h.admin1].filter((a): a is string => !!a && a !== h.name))];
     return {
       name: isCountry ? countryName(h.country_code, lang, h.name) : h.name,
-      detail: isCountry ? (lang === "zh" ? "國家" : "country") : [...region, country].join(lang === "zh" ? "，" : ", "),
+      detail: isCountry ? (lang === "zh" ? "國家" : "nation") : [...region, country].join(lang === "zh" ? "，" : ", "),
       lat: h.latitude,
       lon: h.longitude,
     };
