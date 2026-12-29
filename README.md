@@ -40,6 +40,19 @@ src/assets/    Fusion Pixel Font (OFL 1.1)
 
 MIT. See [LICENSE](./LICENSE).
 
+## The Postman and the abacus
+
+Every level has a Postman (POSTman: Positioned Ordinary Stationary Trustee) in
+his own room. Hand him a typed sheet with the Interactor. Common questions are
+answered offline; others go to the same free models as the pigeons, and replies
+that would give away the door are dropped.
+
+The backpack always holds an abacus with 15 whole-number lines and 10 fraction
+lines, 10 beads each.
+
+The free model endpoints are rate limited (Pollinations currently allows one
+reply every 45 seconds per network), so a pigeon may take a while.
+
 ## Query Pigeons
 
 Arithmetic and unit conversions are solved in the browser. Other questions go to

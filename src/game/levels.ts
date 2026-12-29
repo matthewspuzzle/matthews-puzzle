@@ -15,6 +15,9 @@ export type Level = {
   notes: Note[];
   typewriter: Cell;
   drawer: Cell;
+  postman: Cell;
+  /** Top-left cell of the Postman's 2×2 room. */
+  room: Cell;
   doorText: Pair;
   answers: string[];
 };
@@ -22,31 +25,7 @@ export type Level = {
 export const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 export const passage = (lv: Level, a: Cell, b: Cell) => lv.open.has(`${a}-${b}`) || lv.open.has(`${b}-${a}`);
 
-// ---- level one: the original maze ----
-const ORIGINAL =
-  "04-03 03-02 02-01 01-00 00-10 10-11 11-12 12-13 13-23 23-24 24-14 24-34 34-44 44-43 43-42 42-52 52-62 62-61 61-51 51-41 41-31 31-32 32-22 22-21 21-20 20-30 30-40 40-50 32-33 62-63 63-64 64-54 54-53";
-
-const one: Level = {
-  id: 1,
-  name: ["How Did We End Up Here?", "我們是如何來到這裡的？"],
-  w: 7,
-  h: 5,
-  open: new Set(ORIGINAL.split(" ").map((p) => p.split("-").map((c) => `${c[0]},${c[1]}`).join("-"))),
-  start: [0, 4],
-  door: [6, 1],
-  exit: [6, 0],
-  notes: [
-    { cell: [0, 0], text: ["How did we end up here?", "我們是如何來到這裡的？"] },
-    // where the way to the door turns left
-    { cell: [6, 2], side: "right", text: ["A door may be hiding somewhere around here.", "附近某個地方也許藏著一扇門。"] },
-  ],
-  typewriter: [1, 4],
-  drawer: [3, 3],
-  doorText: ["Compute 2 + 2", "請算出 2 + 2"],
-  answers: ["4"],
-};
-
-// ---- generated levels: seeded, so every visit is the same maze ----
+// ---- every level is seeded, so every visit is the same maze ----
 function random(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -56,18 +35,30 @@ function random(seed: number) {
   };
 }
 
-function generate(w: number, h: number, seed: number) {
+/**
+ * A maze with one 2×2 room set aside for the Postman. The room is kept out of the
+ * carving, then joined to the maze by a single doorway.
+ */
+function generate(w: number, h: number, seed: number, corner: Cell) {
   const rnd = random(seed);
   const exit: Cell = [w - 1, 0];
   const door: Cell = [w - 1, 1];
   const start: Cell = [0, h - 1];
+  const [rx, ry] = corner;
+  const room: Cell[] = [[rx, ry], [rx + 1, ry], [rx, ry + 1], [rx + 1, ry + 1]];
+  const inRoom = (c: Cell) => room.some((r) => same(r, c));
   const open = new Set<string>();
-  const seen = new Set([`${start}`, `${exit}`]);
+  const seen = new Set([`${start}`, `${exit}`, ...room.map((c) => `${c}`)]);
   const dist = new Map([[`${start}`, 0]]);
   const degree = new Map<string, number>();
   const stack: Cell[] = [start];
   const around = ([x, y]: Cell) =>
     ([[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]] as Cell[]).filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < h);
+  const join = (a: Cell, b: Cell) => {
+    open.add(`${a}-${b}`);
+    degree.set(`${a}`, (degree.get(`${a}`) ?? 0) + 1);
+    degree.set(`${b}`, (degree.get(`${b}`) ?? 0) + 1);
+  };
   while (stack.length) {
     const c = stack[stack.length - 1];
     const next = around(c).filter((n) => !seen.has(`${n}`));
@@ -77,14 +68,25 @@ function generate(w: number, h: number, seed: number) {
     }
     const n = next[Math.floor(rnd() * next.length)];
     seen.add(`${n}`);
-    open.add(`${c}-${n}`);
+    join(c, n);
     dist.set(`${n}`, dist.get(`${c}`)! + 1);
-    degree.set(`${c}`, (degree.get(`${c}`) ?? 0) + 1);
-    degree.set(`${n}`, (degree.get(`${n}`) ?? 0) + 1);
     stack.push(n);
   }
+  // one doorway, then the walls inside the room come down
+  const ways = room.flatMap((r) =>
+    around(r).filter((n) => !inRoom(n) && !same(n, exit) && !same(n, door) && !same(n, start)).map((n) => [n, r] as const),
+  );
+  const [outside, inside] = ways[Math.floor(rnd() * ways.length)];
+  join(outside, inside);
+  join(room[0], room[1]);
+  join(room[2], room[3]);
+  join(room[0], room[2]);
+  join(room[1], room[3]);
+  // the Postman stands across the room from the doorway
+  const postman: Cell = [rx + (inside[0] === rx ? 1 : 0), ry + (inside[1] === ry ? 1 : 0)];
+
   const cells: Cell[] = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!same([x, y], exit)) cells.push([x, y]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!same([x, y], exit) && !inRoom([x, y])) cells.push([x, y]);
   cells.sort((a, b) => dist.get(`${a}`)! - dist.get(`${b}`)!);
   const deadEnds = cells.filter((c) => degree.get(`${c}`) === 1 && !same(c, start) && !same(c, door));
   const typewriter = deadEnds[0];
@@ -96,11 +98,11 @@ function generate(w: number, h: number, seed: number) {
       !same(c, drawer) &&
       !(open.has(`${c}-${[c[0], c[1] - 1]}`) || open.has(`${[c[0], c[1] - 1]}-${c}`)),
   );
-  return { w, h, open, start, door, exit, typewriter, drawer, canPin };
+  return { w, h, open, start, door, exit, typewriter, drawer, postman, room: corner, canPin };
 }
 
-function build(id: number, name: Pair, w: number, h: number, seed: number, texts: Pair[], doorText: Pair, answers: string[]): Level {
-  const { canPin, ...maze } = generate(w, h, seed);
+function build(id: number, name: Pair, w: number, h: number, seed: number, corner: Cell, texts: Pair[], doorText: Pair, answers: string[]): Level {
+  const { canPin, ...maze } = generate(w, h, seed, corner);
   // the first note is close to the start, the rest are spread deeper into the maze
   const notes = texts.map((text, i) => ({
     cell: canPin[Math.min(canPin.length - 1, Math.floor((i * (canPin.length - 1)) / Math.max(1, texts.length - 1)))],
@@ -109,14 +111,37 @@ function build(id: number, name: Pair, w: number, h: number, seed: number, texts
   return { id, name, ...maze, notes, doorText, answers };
 }
 
+// level one keeps its two notes: one by the start, one by the door
+function first(): Level {
+  const lv = build(
+    1,
+    ["How Did We End Up Here?", "我們是如何來到這裡的？"],
+    10,
+    7,
+    1,
+    [3, 1],
+    [
+      ["How did we end up here?", "我們是如何來到這裡的？"],
+      ["A door may be hiding somewhere around here.", "附近某個地方也許藏著一扇門。"],
+    ],
+    ["Compute 2 + 2", "請算出 2 + 2"],
+    ["4"],
+  );
+  const { canPin } = generate(lv.w, lv.h, 1, lv.room);
+  const far = (c: Cell) => Math.abs(c[0] - lv.door[0]) + Math.abs(c[1] - lv.door[1]);
+  lv.notes[1].cell = canPin.filter((c) => !same(c, lv.notes[0].cell)).sort((a, b) => far(a) - far(b))[0];
+  return lv;
+}
+
 export const LEVELS: Level[] = [
-  one,
+  first(),
   build(
     2,
     ["Count After Count", "一數再數"],
-    9,
-    6,
+    11,
+    7,
     2024,
+    [5, 2],
     [
       ["Count, then count more, then count again.", "數完再數，數完還要數。"],
       ["To multiply is to add over and over.", "所謂乘法，就是一遍又一遍地相加。"],
@@ -129,9 +154,10 @@ export const LEVELS: Level[] = [
   build(
     3,
     ["Large or Little", "是大還是小"],
-    10,
-    7,
+    12,
+    8,
     77,
+    [4, 4],
     [
       ["Six seems fairly small. Are you sure?", "六看起來挺小，你確定嗎？"],
       ["One length can be written with a larger number.", "同樣的長度，可以寫成更大的數字。"],

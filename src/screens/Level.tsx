@@ -17,7 +17,10 @@ import Executor, { type Step } from "../ui/Executor";
 import Book, { WikiBook, newPage, type PageState } from "../ui/Book";
 import Typewriter from "../ui/Typewriter";
 import Drawer, { Bitmap, DrawerView, blankSheet } from "../ui/Drawer";
-import { Art, Btn, Icon, Window, Words, cx } from "../ui/kit";
+import { Art, Btn, Icon, PickedText, Window, Words, cx } from "../ui/kit";
+import Abacus, { ABACUS_ART, blankAbacus } from "../ui/Abacus";
+import Postman, { type Letter } from "../ui/Postman";
+import { fromModel, fromNotes } from "../game/postman";
 import { justDragged, startDrag, unit } from "../ui/drag";
 
 const SLOTS = 6;
@@ -31,7 +34,7 @@ const icons = data.icons as Record<string, string[]>;
 
 type Loc = { at: "shelf" } | { at: "inv"; slot: number } | { at: "floor"; cell: Cell; armed: boolean; from: Loc };
 type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
-type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" };
+type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" } | { kind: "postman" } | { kind: "abacus" };
 type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number; paper?: Extract<Item, { paper: "typed" }> };
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
@@ -45,6 +48,20 @@ const PAPER_ART = {
   typed: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X.XXXX...X.", ".X........X.", ".X.XXXXXX.X.", ".X........X.", ".X.XXXXX..X.", ".X........X.", ".X.XXX....X.", ".X........X.", ".XXXXXXXXXX."],
   drawn: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X........X.", ".X..XXXX..X.", ".X.X....X.X.", ".X.X.XX.X.X.", ".X.X....X.X.", ".X..XXXX..X.", ".X........X.", ".X........X.", ".XXXXXXXXXX."],
 };
+
+/** A name tag is one line; nudge it sideways if that would leave the stage. */
+function keepTipInside(item: HTMLElement) {
+  const tip = item.querySelector<HTMLElement>(".tip");
+  if (!tip) return;
+  tip.style.marginLeft = "0px";
+  requestAnimationFrame(() => {
+    const r = tip.getBoundingClientRect();
+    if (!r.width) return;
+    const box = item.closest(".stage")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+    const shift = r.left < box.left + 4 ? box.left + 4 - r.left : r.right > box.right - 4 ? box.right - 4 - r.right : 0;
+    tip.style.marginLeft = `${shift / (r.width / tip.offsetWidth)}px`;
+  });
+}
 
 const posOf = ([x, y]: Cell) => ({ px: 4 + x * 32 + 8, py: 4 + y * 32 + 9 });
 
@@ -96,6 +113,8 @@ export default function LevelScreen(props: Props) {
     wiki: { spread: 0 },
     typing: "",
     sketch: blankSheet(),
+    abacus: blankAbacus(),
+    letters: [] as Letter[],
     phase: "play" as "play" | "won" | "over",
     lost: "kick" as "kick" | "tries",
     ticker: null as { name?: string; msg: Msg } | null,
@@ -166,6 +185,7 @@ export default function LevelScreen(props: Props) {
     if (!passage(level, s.cell, to)) return "wall";
     if (same(to, level.typewriter)) return "typewriter";
     if (same(to, level.drawer)) return "drawer";
+    if (same(to, level.postman)) return "postman";
     return "gap";
   };
 
@@ -239,6 +259,7 @@ export default function LevelScreen(props: Props) {
           if (!s.view) open({ kind: "peek", what: seen });
           return M(seen === "typewriter" ? "aTypewriter" : "aDrawer");
         }
+        if (seen === "postman") return M("seesPostman");
         if (s.dir === "up") {
           if (front === "door") {
             const text = level.doorText[lang === "zh" ? 1 : 0];
@@ -256,10 +277,10 @@ export default function LevelScreen(props: Props) {
       }
       case "Interactor": {
         const seen = ahead();
-        if (seen !== "typewriter" && seen !== "drawer") return fail("nothingThere");
+        if (seen !== "typewriter" && seen !== "drawer" && seen !== "postman") return fail("nothingThere");
         sfx.open();
         open({ kind: seen });
-        return M(seen === "typewriter" ? "aTypewriter" : "aDrawer");
+        return M(seen === "typewriter" ? "aTypewriter" : seen === "drawer" ? "aDrawer" : "aPostman");
       }
       case "Rememberer": {
         if (!s.view || !s.picks.length) return fail("noInput");
@@ -303,7 +324,7 @@ export default function LevelScreen(props: Props) {
       }
       case "Knocker":
         s.act = null;
-        return M(front === "gap" ? "hitNothing" : "knocked");
+        return M(front === "gap" ? "knockedAir" : "knocked");
       case "Kicker":
         s.act = null;
         if (front === "door") {
@@ -313,7 +334,7 @@ export default function LevelScreen(props: Props) {
           later(sfx.gameOver, 350);
           return M("kickedDoor");
         }
-        return M(front === "gap" ? "hitNothing" : "kicked");
+        return M(front === "gap" ? "kickedAir" : "kicked");
       default:
         return M("noLegs");
     }
@@ -555,6 +576,40 @@ export default function LevelScreen(props: Props) {
       .finally(() => aborts.current.delete(ctl));
   };
 
+  // ---------------------------------------------------------- the Postman
+  const reply = (letter: Letter) => {
+    const ctl = new AbortController();
+    aborts.current.add(ctl);
+    const noted = fromNotes(letter.q, level, { unlocked: s.unlocked });
+    const answer = noted
+      ? Promise.resolve(noted)
+      : fromModel(letter.q, level, live.current.settings.lang === "zh", ctl.signal);
+    Promise.all([answer, new Promise((r) => later(() => r(null), THINK[live.current.settings.think - 1]))])
+      .then(([a]) => {
+        if (dead.current || ctl.signal.aborted) return;
+        s.letters = s.letters.map((l) => (l.id === letter.id ? { ...l, a } : l));
+        sfx.paper();
+        redraw();
+      })
+      .catch(() => {})
+      .finally(() => aborts.current.delete(ctl));
+  };
+  const handIn = (paperId: string) => {
+    const paper = s.items[paperId];
+    if (!paper || paper.kind !== "paper" || paper.paper !== "typed") return;
+    if (s.letters.some((l) => !l.a)) return deny(M("postBusy"));
+    const letter: Letter = { id: s.nextId++, q: paper.text, a: null };
+    delete s.items[paperId];
+    s.letters = [...s.letters.slice(-3), letter];
+    s.picks = [];
+    say(M("handedIn"));
+    sfx.paper();
+    redraw();
+    reply(letter);
+  };
+  const replyRef = useRef(reply);
+  replyRef.current = reply;
+
   // ---------------------------------------------------------- memory
   const toggleMark = (i: number) => {
     if (s.mem[i] === null) return;
@@ -563,8 +618,11 @@ export default function LevelScreen(props: Props) {
     (on ? sfx.down : sfx.up)();
     redraw();
   };
-  const pick = (id: string, text: string) => {
-    s.picks = s.picks.some((w) => w.id === id) ? s.picks.filter((w) => w.id !== id) : [...s.picks, { id, text }];
+  // one press toggles the word alone; a double press (whole) takes the entire token
+  const pick = (id: string, text: string, whole?: boolean) => {
+    const has = s.picks.some((w) => w.id === id);
+    if (whole && has) s.picks = s.picks.map((w) => (w.id === id ? { id, text } : w));
+    else s.picks = has ? s.picks.filter((w) => w.id !== id) : [...s.picks, { id, text }];
     redraw();
   };
   const turnTo = (op: Op) => {
@@ -618,6 +676,7 @@ export default function LevelScreen(props: Props) {
     playMusic(`l${level.id}` as Track);
     // pigeons that were still out when the game closed set off again
     state.current!.pigeons.filter((p) => !p.home).forEach((p) => flyRef.current(p));
+    state.current!.letters.filter((l) => !l.a).forEach((l) => replyRef.current(l));
     return () => {
       dead.current = true;
       timers.current.forEach(clearTimeout);
@@ -793,7 +852,8 @@ export default function LevelScreen(props: Props) {
       type="button"
       className="item"
       aria-label={itemName(it)(lang)}
-      onPointerEnter={() => (hovered.current = it.id)}
+      onPointerEnter={(e) => { hovered.current = it.id; keepTipInside(e.currentTarget); }}
+      onFocus={(e) => keepTipInside(e.currentTarget)}
       onPointerLeave={() => (hovered.current = null)}
       onPointerDown={(e) =>
         startDrag(e, {
@@ -824,7 +884,7 @@ export default function LevelScreen(props: Props) {
   );
   const memory = (
     <div className="memory" role="group" aria-label={t("memory")}>
-      <span className="label">{t("memory")}</span>
+      <span className={cx("mind", s.held !== null && "has")}>{t("mind")} {s.held === null ? "-" : "?"}</span>
       <div className="slots">
         {s.mem.map((v, i) => {
           const order = s.marked.filter((m) => s.mem[m] !== null).indexOf(i);
@@ -838,7 +898,6 @@ export default function LevelScreen(props: Props) {
           );
         })}
       </div>
-      <span className={cx("mind", s.held !== null && "has")}>{t("mind")} {s.held === null ? "-" : "?"}</span>
     </div>
   );
   const recall = (
@@ -904,6 +963,19 @@ export default function LevelScreen(props: Props) {
       <Typewriter lang={lang} text={s.typing} picked={picked} onText={(v) => { s.typing = v; s.picks = s.picks.filter((w) => !w.id.startsWith("typing")); redraw(); }} onPick={pick} onTake={() => takePaper("typed")} onClose={closeView}>
         {recall}
       </Typewriter>
+    );
+  else if (view?.kind === "postman")
+    overlay = (
+      <Postman lang={lang} letters={s.letters} papers={typedPapers} picked={picked} onPick={pick} onHand={handIn} onClose={closeView}>
+        {recall}
+      </Postman>
+    );
+  else if (view?.kind === "abacus")
+    overlay = (
+      <Abacus lang={lang} beads={s.abacus} picked={picked} onPick={pick} onClose={closeView}
+        onChange={(beads) => { s.abacus = beads; s.picks = s.picks.filter((w) => !w.id.startsWith("abacus")); redraw(); }}>
+        {recall}
+      </Abacus>
     );
   else if (view?.kind === "drawer")
     overlay = <Drawer lang={lang} pixels={s.sketch} onChange={(p) => { s.sketch = p; redraw(); }} onTake={() => takePaper("drawn")} onClose={closeView} />;
@@ -1004,6 +1076,13 @@ export default function LevelScreen(props: Props) {
             <section className="group">
               <h2>{t("inventory")}</h2>
               <div className="cells">
+                <div className="cell fixed">
+                  <button type="button" className="item" aria-label={t("abacus")} onPointerEnter={(e) => keepTipInside(e.currentTarget)} onFocus={(e) => keepTipInside(e.currentTarget)}
+                    onClick={() => { if (s.phase !== "play") return; sfx.paper(); open({ kind: "abacus" }); }}>
+                    <Art rows={ABACUS_ART} />
+                    <span className="tip">{t("abacus")}</span>
+                  </button>
+                </div>
                 {Array.from({ length: SLOTS }, (_, i) => {
                   const it = itemAt(i);
                   return (
@@ -1054,7 +1133,7 @@ export default function LevelScreen(props: Props) {
           <span>{s.toast.msg(lang)}</span>
         </button>
       )}
-      {s.phase === "play" && overlay}
+      {s.phase === "play" && <PickedText.Provider value={Object.fromEntries(s.picks.map((w) => [w.id, w.text]))}>{overlay}</PickedText.Provider>}
       {s.phase === "over" && (
         <div className="end">
           <Fit className="fill">

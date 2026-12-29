@@ -119,7 +119,7 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
 .cell.ghosted > .art { color: var(--bg); }
 .item { position: absolute; inset: var(--u); display: grid; place-items: center; touch-action: none; }
 .item:hover, .item:focus-visible { background: var(--fg); color: var(--bg); }
-.tip { display: none; position: absolute; z-index: 5; bottom: calc(100% + var(--u) * 3); left: 50%; translate: -50%; width: max-content; max-width: calc(var(--u) * 80); text-align: center; pointer-events: none;
+.tip { display: none; position: absolute; z-index: 5; bottom: calc(100% + var(--u) * 3); left: 50%; translate: -50%; width: max-content; white-space: nowrap; text-align: center; pointer-events: none;
   padding: var(--u) calc(var(--u) * 4); background: var(--bg); color: var(--fg); border: var(--u) solid var(--fg); }
 .item:hover .tip, .item:focus-visible .tip { display: block; }
 .group .px-btn { margin-block: var(--u) 0; min-height: calc(var(--u) * 16); margin-bottom: calc(var(--u) * 3); }
@@ -456,3 +456,62 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
   .wide .step .brick-icon { display: none; }
   .wide .steps { padding-inline: calc(var(--u) * 3); }
 }
+
+/* ---------- words stay whole ---------- */
+/* Labels wrap between words only; Fit zooms a panel if a word needs the room. */
+h1, h2, h3, h4, .px-face, .brick-main, .brick-text, .tip, .label, .mind, .ticker { overflow-wrap: normal; word-break: keep-all; }
+.ticker { overflow-wrap: break-word; }
+.word { overflow-wrap: break-word; touch-action: manipulation; }
+/* sentences in Chinese may still wrap between characters */
+:lang(zh-Hant) .ticker { word-break: normal; }
+
+/* a word picked without its punctuation lights only the word */
+.word.picked.part { background: transparent; color: inherit; box-shadow: inset 0 0 0 var(--u) var(--fg); }
+.word.picked.part .core { background: var(--ibg); color: var(--ifg); }
+.typed-sheet .word.picked.part { background: transparent; color: inherit; box-shadow: inset 0 0 0 var(--u) var(--bg); }
+.typed-sheet .word.picked.part .core { background: var(--bg); color: var(--fg); }
+/* the "selected" line keeps its place, so a pick never shifts what is under the finger */
+.recall .pick-now { width: 100%; min-height: calc(var(--u) * 16); }
+.dim { opacity: 0.75; }
+
+/* ---------- the abacus ---------- */
+.window.wide.abacus-window { width: min(100%, calc(var(--u) * 440)); height: min(100%, calc(var(--u) * 420)); }
+.abacus-window .station { gap: calc(var(--u) * 6); padding: calc(var(--u) * 5); }
+.ab-total { overflow-wrap: anywhere; }
+.abacus { --bead: min(calc(var(--u) * 7), 3.4dvh); align-self: center; display: flex; align-items: stretch; width: min(100%, calc(var(--u) * 400));
+  padding: calc(var(--u) * 3); border: calc(var(--u) * 2) solid var(--fg); }
+.ab-part { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
+.ab-part h3 { text-align: center; white-space: nowrap; }
+.ab-part.whole { flex: 15 1 0; }
+.ab-part.frac { flex: 10 1 0; }
+.ab-divider { flex: none; width: calc(var(--u) * 4); margin-inline: calc(var(--u) * 2); background: var(--fg); }
+.ab-lines { display: flex; }
+.ab-line { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--u); }
+.ab-digit { line-height: calc(var(--u) * 14); white-space: nowrap; }
+.ab-rod { position: relative; width: 100%; height: calc(var(--bead) * 13); touch-action: manipulation;
+  background: linear-gradient(var(--fg), var(--fg)) center / var(--u) 100% no-repeat; }
+.bead { position: absolute; left: 8%; right: 8%; height: calc(var(--bead) - var(--u)); top: calc(var(--spot) * var(--bead)); background: var(--fg); transition: top 90ms steps(3), left 90ms steps(3); }
+.bead.mid { background: var(--bg); box-shadow: inset 0 0 0 var(--u) var(--fg); }
+
+/* tall screens: the lines lie flat, whole numbers above the bar and the fraction below */
+@media (orientation: portrait) {
+  .window.wide.abacus-window { height: min(100%, calc(var(--u) * 640)); }
+  .abacus { --bead: min(calc(var(--u) * 14), 5.6vw); flex-direction: column; width: auto; max-width: 100%; }
+  .ab-part.whole, .ab-part.frac { flex: none; }
+  .ab-divider { width: auto; height: calc(var(--u) * 4); margin: calc(var(--u) * 3) 0; }
+  .ab-lines { flex-direction: column; }
+  .ab-line { flex: none; flex-direction: row-reverse; gap: calc(var(--u) * 4); }
+  .ab-digit { width: calc(var(--u) * 12); text-align: right; line-height: calc(var(--u) * 12); }
+  .ab-rod { width: calc(var(--bead) * 13); height: max(calc(var(--u) * 10), min(calc(var(--u) * 13), 2.3dvh));
+    background: linear-gradient(var(--fg), var(--fg)) center / 100% var(--u) no-repeat; }
+  .bead { top: 8%; bottom: 8%; height: auto; left: calc(var(--spot) * var(--bead)); right: auto; width: calc(var(--bead) - var(--u)); }
+}
+
+/* narrow phones: with the abacus in the backpack, the long books heading takes two lines so the toolbar stays one row */
+@media (max-width: 385px) {
+  .stack .toolbar { align-items: flex-end; gap: var(--u) calc(var(--u) * 2); }
+  .stack .toolbar .group:first-child h2 { max-width: calc(var(--u) * 90); text-align: center; }
+}
+.role { text-wrap: balance; }
+/* notched corners, so neighbouring beads read as separate beads */
+.bead { clip-path: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)), 0 var(--u), var(--u) var(--u)); }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
-import { Btn, Words, Window, cx } from "./kit";
+import { Btn, Words, Window, cx, type PickFn } from "./kit";
 
 export const PAPER_MAX = 80;
 const KEYS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM,.'", "+-×÷=°$%()"];
@@ -13,7 +13,7 @@ type Props = {
   /** Looked at, not touched. */
   readOnly?: boolean;
   onText: (s: string) => void;
-  onPick: (id: string, value: string) => void;
+  onPick: PickFn;
   onTake: () => void;
   onClose: () => void;
   children: ReactNode;

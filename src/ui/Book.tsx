@@ -6,7 +6,7 @@ import data from "../game/original.json";
 import { SPRITE_DESC, WIKI } from "../game/wiki";
 import { spriteName } from "../game/i18n";
 import Fit from "./Fit";
-import { Art, Btn, Icon, Words, cx } from "./kit";
+import { Art, Btn, Icon, Words, cx, type PickFn } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
 export const newPage = (): PageState => ({ stepA: ONE, stepB: ONE, row: 0n, entry: 1n });
@@ -16,7 +16,7 @@ type Props = {
   lang: Lang;
   state: PageState;
   picked: string[];
-  onPick: (id: string, value: string) => void;
+  onPick: PickFn;
   onClose: () => void;
   onDrop: () => void;
   onTurnTo: () => void;
@@ -231,7 +231,7 @@ type WikiProps = {
   lang: Lang;
   state: { spread: number };
   picked: string[];
-  onPick: (id: string, value: string) => void;
+  onPick: PickFn;
   onClose: () => void;
   onDrop: () => void;
   children: ReactNode;

@@ -2,7 +2,7 @@
 // scripts, papers, drawings, books and pigeons.
 import { M, type Msg } from "./msg";
 
-const PREFIX = "mp-run-v1:";
+const PREFIX = "mp-run-v2:";
 
 const encode = (_: string, v: unknown) => {
   if (typeof v === "bigint") return { $n: String(v) };

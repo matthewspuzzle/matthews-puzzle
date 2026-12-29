@@ -1,5 +1,5 @@
 import data from "./original.json";
-import { wearOf, type Look, type Slot, type Wear } from "./cosmetics";
+import { DEFAULT_LOOK, wearOf, type Look, type Slot, type Wear } from "./cosmetics";
 import { passage, same, type Cell, type Level } from "./levels";
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -58,21 +58,41 @@ export const STATION_ART = {
     ".OXXXOOOOOOOOXXXO.",
     ".OOOOOOOOOOOOOOOO.",
   ],
+  // an easel holding a little landscape
   drawer: [
+    "........OO........",
     "..OOOOOOOOOOOOOO..",
     "..OXXXXXXXXXXXXO..",
-    "..OXXXOXXXXOXXXO..",
-    "..OXXXXXXXXXXXXO..",
-    "..OXOXXXXXXXXOXO..",
-    "..OXXOOOOOOOOXXO..",
-    "..OXXXXXXXXXXXXO..",
+    "..OXXXXXXXXOOXXO..",
+    "..OXXXOXXXXOOXXO..",
+    "..OXXOOOXXXXXXXO..",
+    "..OXOOOOOXXOXXXO..",
     "..OOOOOOOOOOOOOO..",
-    ".....O......O.....",
-    "....OO......OO....",
-    "....O........O....",
-    "...OO........OO...",
+    ".OOOOOOOOOOOOOOOO.",
+    "....OO..OO..OO....",
+    "...OO...OO...OO...",
+    "..OO....OO....OO..",
   ],
 };
+
+/** The Postman's peaked cap, drawn over the ordinary figure. */
+const POST_CAP = [
+  ".....OOOOOO.....",
+  "....OOOOOOOO....",
+  "...OOOOXXOOOO...",
+  "...OOOXXXXOOO...",
+  "..XXXXXXXXXXXX..",
+  "..OOOOOOOOOOOO..",
+];
+/** An envelope held in front of him. */
+const ENVELOPE = [
+  "XXXXXXXXXX",
+  "XXOOOOOOXX",
+  "XOXOOOOXOX",
+  "XOOXXXXOOX",
+  "XOOOOOOOOX",
+  "XXXXXXXXXX",
+];
 
 export type Drop = { cell: Cell; mark: string[] };
 export type Bird = { x: number; y: number; frame: number; flip: boolean };
@@ -135,6 +155,19 @@ export function drawScene(g: G, s: Scene) {
   bricks(0, 4, 4, H - 8);
   bricks(W - 4, 4, 4, H - 8);
 
+  // the Postman's room: a tiled floor with a stitched border
+  {
+    const x = 4 + lv.room[0] * 32;
+    const y = 4 + lv.room[1] * 32;
+    for (let a = 4; a < 60; a += 4) {
+      px(g, x + a, y + 3, 2, 1);
+      px(g, x + a, y + 60, 2, 1);
+      px(g, x + 3, y + a, 1, 2);
+      px(g, x + 60, y + a, 1, 2);
+    }
+    for (let a = 8; a < 60; a += 8) for (let b = 8; b < 60; b += 8) px(g, x + a, y + b, 1, 1);
+  }
+
   // notes pinned to walls
   for (const n of lv.notes) {
     if (n.side === "right") {
@@ -166,6 +199,16 @@ export function drawScene(g: G, s: Scene) {
       px(g, x + 8, y - 6, 2, 3);
       px(g, x + 8, y - 2, 2, 1);
     }
+  }
+
+  // the Postman, standing at his post
+  {
+    const x = 4 + lv.postman[0] * 32 + 8;
+    const y = 4 + lv.postman[1] * 32 + 9;
+    const bob = Math.floor(s.time / 700) % 2;
+    drawCharacter(g, x, y, "down", 0, bob, DEFAULT_LOOK);
+    stamp(g, x, y - 1 + bob, POST_CAP);
+    stamp(g, x + 3, y + 12 + bob, ENVELOPE, false, 10);
   }
 
   // the door

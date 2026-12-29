@@ -7,7 +7,7 @@ Kindly refrain from kicking it.|請別用腳踹它。
 Always knock before anything else.|凡事之前先敲門。
 That door can get upset.|那扇門會難過的。
 Handle heavy words with care.|文字沉重，請小心搬運。
-Words bring their punctuation with them.|詞語會帶著標點一起走。
+Tap twice to keep punctuation.|連點兩下，標點一起帶走。
 Take every word at face value.|每個字都照原意看。
 Did you try a look?|試過用眼睛看了嗎？
 The wall has refused.|牆拒絕了你。

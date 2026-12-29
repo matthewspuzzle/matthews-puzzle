@@ -18,6 +18,26 @@ type Screen =
   | { name: "splash"; index: number; cleared?: { turns: number; steps: number } }
   | { name: "level"; index: number; attempt: number };
 
+// The white arrow, pixel by pixel. A black rim is added around it, so it shows
+// on white as well as on black.
+const ARROW = ["O.......", "OO......", "OOO.....", "OOOO....", "OOOOO...", "OOOOOO..", "OOOOOOO.", "OOOOOOOO", "OO.OO...", "O...OO..", "....OO.."];
+function cursor(r: number) {
+  const w = ARROW[0].length + 2;
+  const h = ARROW.length + 2;
+  const solid = (x: number, y: number) => ARROW[y - 1]?.[x - 1] === "O";
+  let black = "";
+  let white = "";
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const cell = `M${x} ${y}h1v1h-1z`;
+      if (solid(x, y)) white += cell;
+      else if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => solid(x + dx, y + dy)))) black += cell;
+    }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w * r}' height='${h * r}' viewBox='0 0 ${w} ${h}' shape-rendering='crispEdges'><path d='${black}' fill='black'/><path d='${white}' fill='white'/></svg>`;
+  // the hot spot stays on the tip of the white arrow, inside the new rim
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r} ${r}, default`;
+}
+
 // One game pixel is a whole number of device pixels, so art stays square.
 function measure() {
   const w = window.innerWidth;
@@ -29,8 +49,7 @@ function measure() {
   const root = document.documentElement.style;
   root.setProperty("--u", `${u}px`);
   const r = Math.max(1, Math.round(u));
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${8 * r}' height='${12 * r}' viewBox='0 0 8 12' shape-rendering='crispEdges'><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0z' fill='black'/><path d='M1 2h1v1h1v1h1v1h1v1h1v1H4v2h1v1H4V9H3V7H2v1H1z' fill='white'/><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0zm1 2v6h1V7h1v2h1v1h1V9H4V7h2V6H5V5H4V4H3V3H2V2z' fill='white' fill-rule='evenodd'/></svg>`;
-  root.setProperty("--cursor", `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0, default`);
+  root.setProperty("--cursor", cursor(r));
   const wide = w / u >= 500 || (w > h * 1.2 && w / u >= 360);
   return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610 };
 }
