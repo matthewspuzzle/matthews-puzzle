@@ -97,6 +97,7 @@ export const DROP_MARKS: Record<string, string[]> = {
   sub: [".....", ".....", "XXXXX", ".....", "....."],
   mul: ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"],
   div: ["..X..", ".....", "XXXXX", ".....", "..X.."],
+  wiki: [".XXX.", "X.X.X", "XXXXX", "X.X.X", ".XXX."],
   typed: ["XXXX.", ".....", "XXXXX", ".....", "XXX.."],
   drawn: [".XXX.", "X...X", "X.X.X", "X...X", ".XXX."],
 };
@@ -136,6 +137,17 @@ export function drawScene(g: G, s: Scene) {
 
   // notes pinned to walls
   for (const n of lv.notes) {
+    if (n.side === "right") {
+      const rx = 4 + n.cell[0] * 32 + 24;
+      const ry = 4 + n.cell[1] * 32 + 9;
+      px(g, rx - 1, ry - 1, 12, 14, "#000");
+      px(g, rx, ry, 10, 12);
+      px(g, rx + 4, ry, 2, 2, "#000");
+      px(g, rx + 2, ry + 4, 6, 1, "#000");
+      px(g, rx + 2, ry + 6, 6, 1, "#000");
+      px(g, rx + 2, ry + 8, 4, 1, "#000");
+      continue;
+    }
     const x = 4 + n.cell[0] * 32 + 10;
     const y = 4 + n.cell[1] * 32 - 3;
     px(g, x - 1, y - 1, 14, 12, "#000");

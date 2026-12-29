@@ -3,7 +3,7 @@ import { setMix, unlockAudio } from "./game/audio";
 import { LEVELS } from "./game/levels";
 import { load, store, type Save, type Settings } from "./game/settings";
 import { setUnit } from "./ui/drag";
-import { Setup, Wiki } from "./ui/Menus";
+import { Setup } from "./ui/Menus";
 import LevelScreen from "./screens/Level";
 import { Customize, Splash, Title } from "./screens/Front";
 
@@ -26,13 +26,14 @@ function measure() {
   const r = Math.max(1, Math.round(u));
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${8 * r}' height='${12 * r}' viewBox='0 0 8 12' shape-rendering='crispEdges'><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0z' fill='black'/><path d='M1 2h1v1h1v1h1v1h1v1h1v1H4v2h1v1H4V9H3V7H2v1H1z' fill='white'/><path d='M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v2H4V9H3V8H2v1H1v1H0zm1 2v6h1V7h1v2h1v1h1V9H4V7h2V6H5V5H4V4H3V3H2V2z' fill='white' fill-rule='evenodd'/></svg>`;
   root.setProperty("--cursor", `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0, default`);
-  return { wide: w / u >= 440, titled: w / u >= 470 };
+  const wide = w / u >= 500;
+  return { wide, titled: w / u >= 470, tight: !wide || w / u < 610 };
 }
 
 export default function App() {
   const [save, setSave] = useState<Save>(load);
   const [screen, setScreen] = useState<Screen>({ name: "title" });
-  const [modal, setModal] = useState<"wiki" | "setup" | null>(null);
+  const [modal, setModal] = useState<"setup" | null>(null);
   const [layout, setLayout] = useState(measure);
   const { settings, look, unlocked } = save;
   const lang = settings.lang;
@@ -72,7 +73,6 @@ export default function App() {
           onStart={splash}
           onNew={() => splash(0)}
           onCustomize={() => setScreen({ name: "customize" })}
-          onWiki={() => setModal("wiki")}
           onSetup={() => setModal("setup")}
         />
       )}
@@ -90,7 +90,6 @@ export default function App() {
           paused={modal !== null}
           onMenu={toTitle}
           onRestart={() => enter(screen.index)}
-          onWiki={() => setModal("wiki")}
           onSetup={() => setModal("setup")}
           onWin={(stats) => {
             const next = screen.index + 1;
@@ -100,7 +99,6 @@ export default function App() {
           }}
         />
       )}
-      {modal === "wiki" && <Wiki lang={lang} onClose={() => setModal(null)} />}
       {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} />}
     </div>
   );

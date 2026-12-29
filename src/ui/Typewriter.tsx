@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
 import { Btn, Words, Window, cx } from "./kit";
@@ -9,7 +9,9 @@ const KEYS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM,.'", "+-×÷=°
 type Props = {
   lang: Lang;
   text: string;
-  picked: string | null;
+  picked: string[];
+  /** Looked at, not touched. */
+  readOnly?: boolean;
   onText: (s: string) => void;
   onPick: (id: string, value: string) => void;
   onTake: () => void;
@@ -28,6 +30,19 @@ export default function Typewriter(p: Props) {
     if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
     return () => window.clearTimeout(timer.current);
   }, []);
+
+  // the sheet grows with what is on it
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [p.text]);
 
   const change = (next: string) => {
     next = next.replace(/\n/g, " ").slice(0, PAPER_MAX);
@@ -52,59 +67,71 @@ export default function Typewriter(p: Props) {
     change(p.text + (caps.current ? k : k.toLowerCase()));
   };
 
+  const keyboard = (
+    <>
+      <div className="roller" />
+      <div className="keyboard" inert={p.readOnly}>
+        {KEYS.map((row) => (
+          <div className="key-row" key={row}>
+            {[...row].map((k) => (
+              <button type="button" tabIndex={-1} key={k} className={cx("key", down === k && "down")} onClick={() => press(k)}>{k}</button>
+            ))}
+          </div>
+        ))}
+        <div className="key-row">
+          <button type="button" className="key wide-key" onClick={() => { if (p.text) change(p.text.slice(0, -1)); }}>←</button>
+          <button type="button" className="key space-key" onClick={() => press(" ")}>␣</button>
+          <button type="button" className="key wide-key" onClick={() => { caps.current = !caps.current; setDown(caps.current ? "CAPS" : ""); sfx.tab(); }}>Aa</button>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <Window title={t("typewriter")} onClose={p.onClose} wide className="type-window">
       <div className="scroll grow">
         <div className="type-desk">
-        <div className="station">
-          <p className="center-text">{t("typeHint")}</p>
-          <div className="typed-sheet">
-            <textarea
-              ref={input}
-              value={p.text}
-              rows={3}
-              maxLength={PAPER_MAX}
-              placeholder={t("typePlaceholder")}
-              aria-label={t("typewriter")}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(e) => change(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
-                if (e.key === "Escape") p.onClose();
-              }}
-            />
-            <span className="count">{p.text.length}/{PAPER_MAX}</span>
-          </div>
-          <div className="roller" />
-          <div className="keyboard">
-            {KEYS.map((row) => (
-              <div className="key-row" key={row}>
-                {[...row].map((k) => (
-                  <button type="button" tabIndex={-1} key={k} className={cx("key", down === k && "down")} onClick={() => press(k)}>{k}</button>
-                ))}
+          <div className="station">
+            <div className="typed-sheet">
+              {p.readOnly ? (
+                <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
+              ) : (
+                <>
+                  <textarea
+                    ref={input}
+                    value={p.text}
+                    rows={2}
+                    maxLength={PAPER_MAX}
+                    placeholder={t("typePlaceholder")}
+                    aria-label={t("typewriter")}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(e) => change(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
+                      if (e.key === "Escape") p.onClose();
+                    }}
+                  />
+                  <span className="count">{p.text.length}/{PAPER_MAX}</span>
+                </>
+              )}
+            </div>
+            {keyboard}
+            {!p.readOnly && (
+              <div className="row center">
+                <Btn silent disabled={!p.text.trim()} onClick={p.onTake}>{t("takePaper")}</Btn>
+                <Btn silent disabled={!p.text} onClick={() => { sfx.carriage(); p.onText(""); }}>{t("wipe")}</Btn>
               </div>
-            ))}
-            <div className="key-row">
-              <button type="button" className="key wide-key" onClick={() => { if (p.text) change(p.text.slice(0, -1)); }}>←</button>
-              <button type="button" className="key space-key" onClick={() => press(" ")}>␣</button>
-              <button type="button" className="key wide-key" onClick={() => { caps.current = !caps.current; setDown(caps.current ? "CAPS" : ""); sfx.tab(); }}>Aa</button>
-            </div>
+            )}
           </div>
-          <div className="row center">
-            <Btn silent disabled={!p.text.trim()} onClick={p.onTake}>{t("takePaper")}</Btn>
-            <Btn silent disabled={!p.text} onClick={() => { sfx.carriage(); p.onText(""); }}>{t("wipe")}</Btn>
+          <div className="station">
+            {!p.readOnly && p.text.trim() && (
+              <div className="paper small">
+                <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
+              </div>
+            )}
+            {p.children}
           </div>
-        </div>
-        <div className="station">
-          {p.text.trim() && (
-            <div className="paper small">
-              <p className="hint">{t("onPaper")}</p>
-              <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
-            </div>
-          )}
-          {p.children}
-        </div>
         </div>
       </div>
     </Window>

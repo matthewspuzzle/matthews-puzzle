@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bookName, translate, type Lang } from "../game/i18n";
 import { ONE, SIGN, compute, format, type Op } from "../game/num";
 import { sfx } from "../game/audio";
-import { Btn, Icon, cx } from "./kit";
+import data from "../game/original.json";
+import { SPRITE_DESC, WIKI } from "../game/wiki";
+import { spriteName } from "../game/i18n";
+import { Art, Btn, Icon, Words, cx } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
 export const newPage = (): PageState => ({ stepA: ONE, stepB: ONE, row: 0n, entry: 1n });
@@ -11,7 +14,7 @@ type Props = {
   op: Op;
   lang: Lang;
   state: PageState;
-  picked: string | null;
+  picked: string[];
   onPick: (id: string, value: string) => void;
   onClose: () => void;
   onDrop: () => void;
@@ -37,10 +40,20 @@ export default function Book(p: Props) {
       const row = el.querySelector<HTMLElement>(".eq-probe")?.offsetHeight || 48;
       setRows(Math.max(3, Math.floor(el.clientHeight / row) - 1));
     };
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => { measure(); setTick((v) => v + 1); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // text wraps, so a row may be taller than the probe: never show a cut one
+  useLayoutEffect(() => {
+    pages.current!.querySelectorAll<HTMLElement>(".leaf").forEach((leaf) => {
+      const bottom = leaf.getBoundingClientRect().bottom;
+      leaf.querySelectorAll<HTMLElement>(".eq").forEach((row) => {
+        row.style.visibility = row.getBoundingClientRect().bottom > bottom + 1 ? "hidden" : "";
+      });
+    });
+  });
 
   const moveRow = (d: number) => {
     if (contents) return;
@@ -49,7 +62,7 @@ export default function Book(p: Props) {
     redraw();
   };
   const moveEntry = (d: number) => {
-    st.entry += BigInt(d);
+    st.entry += BigInt(d) * 2n;
     sfx.paper();
     redraw();
   };
@@ -87,7 +100,6 @@ export default function Book(p: Props) {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
-  const b = st.entry * st.stepB;
   const nav = (label: ReactNode, fn: (m: number) => void, aria: string) => (
     <Btn silent aria-label={aria} onPointerDown={() => repeat(fn)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>
       {label}
@@ -109,6 +121,29 @@ export default function Book(p: Props) {
     </div>
   );
   const [tocStart, setTocStart] = useState(0n);
+
+  const leaf = (entry: bigint) => {
+    const b = entry * st.stepB;
+    return (
+      <div className="leaf" key={String(entry)}>
+        <h3>{SIGN[p.op]} {format(b)}</h3>
+        {Array.from({ length: rows }, (_, n) => {
+          const a = (st.row + BigInt(n)) * st.stepA;
+          const r = compute(p.op, a, b);
+          const value = r ? format(r.value) : null;
+          const id = `${p.op}:${a}:${b}`;
+          const at = p.picked.indexOf(id);
+          return (
+            <button type="button" key={n} className={cx("eq", at >= 0 && "picked")} aria-pressed={at >= 0} disabled={value === null} onClick={() => { if (value !== null) p.onPick(id, value); }}>
+              <span>{format(a)} {SIGN[p.op]} {b < 0n ? `(${format(b)})` : format(b)}</span>
+              <span>{value === null ? `= ${t("undefined")}` : `${r!.exact ? "=" : "≈"} ${value}`}</span>
+              {at >= 0 && p.picked.length > 1 && <b className="order">{at + 1}</b>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={bookName(p.lang, p.op)}>
@@ -163,21 +198,11 @@ export default function Book(p: Props) {
               </div>
             </div>
           ) : (
-            <div className="leaf" key={String(st.entry)}>
-              <h3>{SIGN[p.op]} {format(b)}</h3>
-              {Array.from({ length: rows }, (_, n) => {
-                const a = (st.row + BigInt(n)) * st.stepA;
-                const r = compute(p.op, a, b);
-                const value = r ? format(r.value) : null;
-                const id = `${p.op}:${a}:${b}`;
-                return (
-                  <button type="button" key={n} className={cx("eq", p.picked === id && "picked")} disabled={value === null} onClick={() => { if (value !== null) p.onPick(id, value); }}>
-                    <span>{format(a)} {SIGN[p.op]} {b < 0n ? `(${format(b)})` : format(b)}</span>
-                    <span>{value === null ? `= ${t("undefined")}` : `${r!.exact ? "=" : "≈"} ${value}`}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              {leaf(st.entry)}
+              <i className="spine" aria-hidden />
+              {leaf(st.entry + 1n)}
+            </>
           )}
         </div>
         <div className="book-nav">
@@ -185,6 +210,102 @@ export default function Book(p: Props) {
           {!contents && nav(<Icon name="up" />, (m) => moveRow(-m), "up")}
           {!contents && nav(<Icon name="down" />, (m) => moveRow(m), "down")}
           {!contents && nav(<>{t("entry")}<Icon name="right" /></>, (m) => moveEntry(m), "next entry")}
+        </div>
+      </div>
+      <div className="book-side">{p.children}</div>
+    </div>
+  );
+}
+
+const icons = data.icons as Record<string, string[]>;
+
+type WikiProps = {
+  lang: Lang;
+  state: { spread: number };
+  picked: string[];
+  onPick: (id: string, value: string) => void;
+  onClose: () => void;
+  onDrop: () => void;
+  children: ReactNode;
+};
+
+export function WikiBook(p: WikiProps) {
+  const t = (k: string) => translate(p.lang, k);
+  const [, setTick] = useState(0);
+  const list = WIKI[p.lang];
+  const spreads = Math.ceil(list.length / 2);
+  const at = p.state.spread;
+  const [contents, setContents] = useState(false);
+  const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const go = (n: number) => {
+    p.state.spread = Math.max(0, Math.min(spreads - 1, n));
+    sfx.paper();
+    setContents(false);
+    setTick((v) => v + 1);
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (e.key === "ArrowLeft") go(at - 1);
+    if (e.key === "ArrowRight") go(at + 1);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  const leaf = (i: number) => {
+    const page = list[i];
+    return (
+      <div className="leaf scroll" key={i}>
+        {page && <h3>{page.title}</h3>}
+        {page?.body?.map((line, n) => <Words prose key={line} text={line} id={`wiki${i}.${n}`} picked={p.picked} onPick={p.onPick} />)}
+        {page?.sprites?.map((name) => (
+          <article key={name} className="entry">
+            <h4><Art rows={icons[name]} /><span>{spriteName(p.lang, name)}</span></h4>
+            <Words prose text={SPRITE_DESC[p.lang][name]} id={`wiki-${name}`} picked={p.picked} onPick={p.onPick} />
+          </article>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={t("wiki")}>
+      <div className="book">
+        <div className="book-top">
+          <h2>{t("wiki")}</h2>
+          <Btn silent on={contents} onClick={() => { sfx.paper(); setContents(!contents); }}>{t("contents")}</Btn>
+          <Btn silent onClick={p.onDrop}>{t("dropBook")}</Btn>
+          <Btn mini autoFocus aria-label={t("closeBook")} onClick={p.onClose}><Icon name="close" /></Btn>
+        </div>
+        <div
+          className="pages wiki"
+          onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY, moved: false })}
+          onPointerUp={(e) => {
+            const s = swipe.current;
+            if (!s || contents) return;
+            const dx = e.clientX - s.x;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - s.y)) { s.moved = true; go(at + (dx < 0 ? 1 : -1)); }
+          }}
+          onClickCapture={(e) => { if (swipe.current?.moved) e.stopPropagation(); }}
+        >
+          {contents ? (
+            <div className="index scroll">
+              {list.map((pg, i) => <Btn silent key={pg.title} onClick={() => go(Math.floor(i / 2))}>{pg.title}</Btn>)}
+            </div>
+          ) : (
+            <>
+              {leaf(at * 2)}
+              <i className="spine" aria-hidden />
+              {leaf(at * 2 + 1)}
+            </>
+          )}
+        </div>
+        <div className="book-nav">
+          <Btn silent disabled={at <= 0} aria-label="previous page" onClick={() => go(at - 1)}><Icon name="left" /></Btn>
+          <span>{at + 1}/{spreads}</span>
+          <Btn silent disabled={at >= spreads - 1} aria-label="next page" onClick={() => go(at + 1)}><Icon name="right" /></Btn>
         </div>
       </div>
       <div className="book-side">{p.children}</div>

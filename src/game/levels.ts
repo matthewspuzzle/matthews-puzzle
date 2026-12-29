@@ -1,7 +1,8 @@
 import type { Pair } from "./i18n";
 
 export type Cell = [number, number];
-export type Note = { cell: Cell; text: Pair };
+/** `side` is the wall the note hangs on; the north wall if omitted. */
+export type Note = { cell: Cell; text: Pair; side?: "up" | "right" };
 export type Level = {
   id: number;
   name: Pair;
@@ -34,7 +35,11 @@ const one: Level = {
   start: [0, 4],
   door: [6, 1],
   exit: [6, 0],
-  notes: [{ cell: [0, 0], text: ["How did we get here?", "我們是怎麼到這裡的？"] }],
+  notes: [
+    { cell: [0, 0], text: ["How did we get here?", "我們是怎麼到這裡的？"] },
+    // where the way to the door turns left
+    { cell: [6, 2], side: "right", text: ["There might be a door somewhere out here.", "這外面某處或許有一扇門。"] },
+  ],
   typewriter: [1, 4],
   drawer: [3, 3],
   doorText: ["Calculate 2 + 2", "計算 2 + 2"],
@@ -113,10 +118,9 @@ export const LEVELS: Level[] = [
     6,
     2024,
     [
-      ["Think 2 + 2 was hard? Ahead: counting, and counting, and counting.", "覺得 2 + 2 很難嗎？前面要數了又數，數了又數。"],
+      ["Counting, and counting, and counting.", "數了又數，數了又數。"],
       ["Multiplying is only adding, many many times.", "乘法只是加法，加很多很多次。"],
       ["The mind gives up after 20. Books do not.", "心智超過 20 就放棄了。書本不會。"],
-      ["Mark both numbers, open the × book, and TURN TO MARKED.", "標記兩個數字，打開 × 之書，按「翻到標記處」。"],
       ["43,721 is a lot of fingers.", "43,721 要很多根手指。"],
     ],
     ["Calculate 1,050,171,368 × 43,721", "計算 1,050,171,368 × 43,721"],

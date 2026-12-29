@@ -61,15 +61,17 @@ export function Window({ title, onClose, children, wide, className }: { title: R
   );
 }
 
-/** Text whose words can each be picked up. */
-export function Words({ text, id, picked, onPick }: { text: string; id: string; picked: string | null; onPick: (id: string, value: string) => void }) {
+/** Text whose words can be picked, one or several. Numbers show the picking order. */
+export function Words({ text, id, picked, onPick, prose }: { text: string; id: string; picked: string[]; onPick: (id: string, value: string) => void; prose?: boolean }) {
   return (
-    <div className="words">
+    <div className={cx("words", prose && "prose")}>
       {tokenize(text).map((t, i) => {
         const key = `${id}:${i}`;
+        const at = picked.indexOf(key);
         return (
-          <button type="button" key={key} className={cx("word", picked === key && "picked")} aria-pressed={picked === key} onClick={() => { sfx.click(); onPick(key, t.value); }}>
+          <button type="button" key={key} className={cx("word", at >= 0 && "picked")} aria-pressed={at >= 0} onClick={() => { sfx.click(); onPick(key, t.value); }}>
             {t.show}
+            {at >= 0 && picked.length > 1 && <b className="order">{at + 1}</b>}
           </button>
         );
       })}

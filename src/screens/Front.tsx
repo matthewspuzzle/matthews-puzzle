@@ -14,7 +14,6 @@ type TitleProps = {
   onStart: (level: number) => void;
   onNew: () => void;
   onCustomize: () => void;
-  onWiki: () => void;
   onSetup: () => void;
 };
 
@@ -34,7 +33,6 @@ export function Title(p: TitleProps) {
           <Btn big autoFocus={p.unlocked <= 1} onClick={p.onNew}>{p.unlocked <= 1 && <Icon name="play" />}{t("newGame")}</Btn>
           <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
           <div className="row center">
-            <Btn onClick={p.onWiki}><Icon name="book" />{t("wiki")}</Btn>
             <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
           </div>
         </div>

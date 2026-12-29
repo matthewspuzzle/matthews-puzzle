@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import data from "../game/original.json";
 import { bookName, spriteName, translate, type Lang } from "../game/i18n";
 import { playMusic, sfx, type Track } from "../game/audio";
+import { joinWords } from "../game/words";
 import { MIND_LIMIT, OPS, abs, compute, format, parse, type Op } from "../game/num";
 import { LEVELS, same, passage, type Cell } from "../game/levels";
 import { DELTA, DROP_MARKS, drawScene, mapSize, type Dir } from "../game/render";
@@ -9,13 +10,15 @@ import { ask } from "../game/pigeon";
 import type { Look } from "../game/cosmetics";
 import type { Settings } from "../game/settings";
 import Executor, { type Step } from "../ui/Executor";
-import Book, { newPage, type PageState } from "../ui/Book";
+import Book, { WikiBook, newPage, type PageState } from "../ui/Book";
 import Typewriter from "../ui/Typewriter";
-import Drawer, { Bitmap, blankSheet } from "../ui/Drawer";
+import Drawer, { Bitmap, DrawerView, blankSheet } from "../ui/Drawer";
 import { Art, Btn, Icon, Window, Words, cx } from "../ui/kit";
 import { justDragged, startDrag, unit } from "../ui/drag";
 
 const SLOTS = 6;
+/** Sprite uses allowed on every level after the introduction. */
+const TRY_CAP = 30;
 const PIGEONS = 2;
 const WALK = [0.45, 0.7, 1.1];
 const THINK = [900, 550, 250];
@@ -23,8 +26,8 @@ const MATH: Record<string, Op> = { Adder: "add", Subtractor: "sub", Multiplier: 
 const icons = data.icons as Record<string, string[]>;
 
 type Loc = { at: "shelf" } | { at: "inv"; slot: number } | { at: "floor"; cell: Cell; armed: boolean; from: Loc };
-type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
-type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" };
+type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
+type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" };
 type Msg = (l: Lang) => string;
 type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number };
 
@@ -32,7 +35,12 @@ const M = (key: string, ...args: (string | number | Msg)[]): Msg => (l) =>
   translate(l, key, ...args.map((a) => (typeof a === "function" ? a(l) : a)));
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
-const bookArt = (op: Op) => BOOK_BODY.map((r, y) => [...r].map((c, x) => (DROP_MARKS[op][y - 2]?.[x - 5] === "X" ? "." : c)).join(""));
+const GLOBE = ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."];
+const bookArt = (op: Op | "wiki") => {
+  const [mark, left, top] = op === "wiki" ? [GLOBE, 3, 1] : [DROP_MARKS[op], 5, 2];
+  return BOOK_BODY.map((r, y) => [...r].map((c, x) => (mark[y - top]?.[x - left] === "X" ? "." : c)).join(""));
+};
+const BOOKS = [...OPS, "wiki"] as const;
 const PAPER_ART = {
   typed: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X.XXXX...X.", ".X........X.", ".X.XXXXXX.X.", ".X........X.", ".X.XXXXX..X.", ".X........X.", ".X.XXX....X.", ".X........X.", ".XXXXXXXXXX."],
   drawn: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X........X.", ".X..XXXX..X.", ".X.X....X.X.", ".X.X.XX.X.X.", ".X.X....X.X.", ".X..XXXX..X.", ".X........X.", ".X........X.", ".XXXXXXXXXX."],
@@ -48,9 +56,8 @@ type Props = {
   onWin: (stats: { turns: number; steps: number }) => void;
   onRestart: () => void;
   onMenu: () => void;
-  onWiki: () => void;
   onSetup: () => void;
-  layout: { wide: boolean; titled: boolean };
+  layout: { wide: boolean; titled: boolean; tight: boolean };
 };
 
 export default function LevelScreen(props: Props) {
@@ -83,12 +90,14 @@ export default function LevelScreen(props: Props) {
     actAt: 0,
     unlocked: false,
     view: null as View,
-    pick: null as { id: string; text: string } | null,
-    items: Object.fromEntries(OPS.map((op) => [op, { id: op, kind: "book", op, loc: { at: "shelf" } } as Item])) as Record<string, Item>,
+    picks: [] as { id: string; text: string }[],
+    items: Object.fromEntries(BOOKS.map((op) => [op, { id: op, kind: "book", op, loc: { at: "shelf" } } as Item])) as Record<string, Item>,
     pages: { add: newPage(), sub: newPage(), mul: newPage(), div: newPage() } as Record<Op, PageState>,
+    wiki: { spread: 0 },
     typing: "",
     sketch: blankSheet(),
     phase: "play" as "play" | "won" | "over",
+    lost: "kick" as "kick" | "tries",
     ticker: null as { name?: string; msg: Msg } | null,
   });
   const state = useRef<ReturnType<typeof init> | null>(null);
@@ -135,7 +144,7 @@ export default function LevelScreen(props: Props) {
 
   const open = (view: View) => {
     s.view = view;
-    s.pick = null;
+    s.picks = [];
     redraw();
   };
   const closeView = () => {
@@ -167,12 +176,8 @@ export default function LevelScreen(props: Props) {
       sfx.step();
       later(sfx.step, 130);
       feel(M("floor"));
-    } else if (front === "typewriter" || front === "drawer") {
-      feel(M(front === "typewriter" ? "aTypewriter" : "aDrawer"));
-      sfx.open();
-      open({ kind: front });
-      return;
     } else {
+      // walking into anything, stations included, does nothing
       if (turned) sfx.turn();
       if (s.on.Feeler) { sfx.bump(); feel(M("solid")); }
     }
@@ -201,7 +206,12 @@ export default function LevelScreen(props: Props) {
     switch (name) {
       case "Looker": {
         sfx.look();
-        const note = level.notes.find((n) => same(n.cell, s.cell));
+        const note = level.notes.find((n) => same(n.cell, s.cell) && (n.side ?? "up") === s.dir);
+        const seen = ahead();
+        if (seen === "typewriter" || seen === "drawer") {
+          if (!s.view) open({ kind: "peek", what: seen });
+          return M(seen === "typewriter" ? "aTypewriter" : "aDrawer");
+        }
         if (s.dir === "up") {
           if (front === "door") {
             const text = level.doorText[lang === "zh" ? 1 : 0];
@@ -209,23 +219,27 @@ export default function LevelScreen(props: Props) {
             s.view = s.view ?? { kind: "look", text, id: "door" };
             return M("reads", text);
           }
-          if (note) {
-            s.view = s.view ?? { kind: "look", text: note.text[lang === "zh" ? 1 : 0], id: `note${note.cell}` };
-            later(sfx.paper, 80);
-            return M("seesNote");
-          }
         }
-        if (front === "typewriter") return M("aTypewriter");
-        if (front === "drawer") return M("aDrawer");
+        if (note) {
+          s.view = s.view ?? { kind: "look", text: note.text[lang === "zh" ? 1 : 0], id: `note${note.cell}` };
+          later(sfx.paper, 80);
+          return M("seesNote");
+        }
         return M(front === "wall" ? "bricks" : "floor");
       }
+      case "Interactor": {
+        const seen = ahead();
+        if (seen !== "typewriter" && seen !== "drawer") return fail("nothingThere");
+        sfx.open();
+        open({ kind: seen });
+        return M(seen === "typewriter" ? "aTypewriter" : "aDrawer");
+      }
       case "Rememberer": {
-        const reading = s.view && s.view.kind !== "drawer";
-        if (!reading || !s.pick) return fail("noInput");
+        if (!s.view || !s.picks.length) return fail("noInput");
         if (free < 0) return fail("memoryFull");
-        const text = s.pick.text;
+        const text = joinWords(s.picks.map((w) => w.text));
         fill(text);
-        s.pick = null;
+        s.picks = [];
         sfx.remember();
         return M("held", text);
       }
@@ -247,7 +261,7 @@ export default function LevelScreen(props: Props) {
       }
       case "Answerer": {
         if (!marked.length) return fail("noneMarked");
-        const words = marked.map((i) => s.mem[i]).join(" ");
+        const words = joinWords(marked.map((i) => s.mem[i]!));
         s.marked = [];
         sfx.say();
         if (front !== "door" || ahead() !== "door") return M("said", words);
@@ -267,6 +281,7 @@ export default function LevelScreen(props: Props) {
         s.act = null;
         if (front === "door") {
           s.phase = "over";
+          s.lost = "kick";
           s.view = null;
           later(sfx.gameOver, 350);
           return M("kickedDoor");
@@ -277,6 +292,21 @@ export default function LevelScreen(props: Props) {
     }
   };
 
+  const capped = level.id > 1;
+  const spent = () => capped && s.turn >= TRY_CAP;
+  // out of tries: over, unless the door is open and the legs still work
+  const checkTries = () => {
+    if (!spent() || (s.unlocked && s.on.Mover)) return;
+    later(() => {
+      if (s.phase !== "play") return;
+      s.phase = "over";
+      s.lost = "tries";
+      s.view = null;
+      sfx.gameOver();
+      redraw();
+    }, 900);
+  };
+
   const use = (name: string, stepId?: number) => {
     if (s.phase !== "play") return;
     if (name === "Mover" || name === "Feeler") {
@@ -284,14 +314,17 @@ export default function LevelScreen(props: Props) {
         setOut(stepId, M("alreadyRunning"));
         return deny(M("alreadyRunning"), name);
       }
+      if (spent()) return deny(M("outOfTries"), name);
       s.on = { ...s.on, [name]: true };
       s.turn++;
+      checkTries();
       setOut(stepId, M("running"));
       say(M("running"), name);
       sfx.snap();
       return redraw();
     }
     if (s.busy) return deny(M("busy", (l) => spriteName(l, s.busy ?? name)));
+    if (spent()) return deny(M("outOfTries"), name);
     s.busy = name;
     s.turn++;
     setOut(stepId, M("noLegs"));
@@ -312,6 +345,7 @@ export default function LevelScreen(props: Props) {
       setOut(stepId, out);
       s.busy = null;
       say(out, name);
+      checkTries();
       redraw();
     }, delay);
     redraw();
@@ -394,7 +428,7 @@ export default function LevelScreen(props: Props) {
   // ---------------------------------------------------------- items
   const itemAt = (slot: number) => Object.values(s.items).find((i) => i.loc.at === "inv" && i.loc.slot === slot);
   const freeSlot = () => Array.from({ length: SLOTS }, (_, i) => i).find((i) => !itemAt(i));
-  const itemName = (i: Item): Msg => (l) => (i.kind === "book" ? bookName(l, i.op) : translate(l, i.paper === "typed" ? "typedPaper" : "drawnPaper"));
+  const itemName = (i: Item): Msg => (l) => (i.kind === "book" ? (i.op === "wiki" ? translate(l, "wiki") : bookName(l, i.op)) : translate(l, i.paper === "typed" ? "typedPaper" : "drawnPaper"));
   const itemArt = (i: Item) => (i.kind === "book" ? bookArt(i.op) : PAPER_ART[i.paper]);
 
   const dropItem = (id: string) => {
@@ -436,7 +470,7 @@ export default function LevelScreen(props: Props) {
     later(sfx.pickup, 200);
     say(M("paperTaken", itemName(s.items[id])));
     s.view = null;
-    s.pick = null;
+    s.picks = [];
     redraw();
   };
   const tear = (id: string) => {
@@ -497,7 +531,7 @@ export default function LevelScreen(props: Props) {
     redraw();
   };
   const pick = (id: string, text: string) => {
-    s.pick = { id, text };
+    s.picks = s.picks.some((w) => w.id === id) ? s.picks.filter((w) => w.id !== id) : [...s.picks, { id, text }];
     redraw();
   };
   const turnTo = (op: Op) => {
@@ -593,7 +627,7 @@ export default function LevelScreen(props: Props) {
             back = { at: "inv", slot: free };
           }
           it.loc = back;
-          s.ticker = { msg: M("pickedUp", (l) => (it.kind === "book" ? bookName(l, it.op) : translate(l, it.paper === "typed" ? "typedPaper" : "drawnPaper"))) };
+          s.ticker = { msg: M("pickedUp", itemName(it)) };
           sfx.pickup();
           redraw();
         }
@@ -724,8 +758,10 @@ export default function LevelScreen(props: Props) {
       <div className="slots">
         {s.mem.map((v, i) => {
           const order = s.marked.filter((m) => s.mem[m] !== null).indexOf(i);
+          // a long entry takes a wider slot (Chinese glyphs count double)
+          const length = v === null ? 0 : [...v].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0);
           return (
-            <button type="button" key={i} className={cx("slot", v !== null && "full", order >= 0 && "marked")} title={v ?? undefined} aria-pressed={order >= 0} aria-label={`${t("slot")} ${i + 1} ${v ?? t("empty")}`} onClick={() => toggleMark(i)}>
+            <button type="button" key={i} data-size={length > 22 ? "full" : length > 6 ? "wide" : undefined} className={cx("slot", v !== null && "full", order >= 0 && "marked")} title={v ?? undefined} aria-pressed={order >= 0} aria-label={`${t("slot")} ${i + 1} ${v ?? t("empty")}`} onClick={() => toggleMark(i)}>
               <span>{v ?? "-"}</span>
               {order >= 0 && <b>{order + 1}</b>}
             </button>
@@ -740,8 +776,8 @@ export default function LevelScreen(props: Props) {
       {ticker}
       {memory}
       <div className="row center">
-        <span className="pick-now">{s.pick ? t("picked", s.pick.text) : t("pickFirst")}</span>
-        <Btn silent disabled={!s.pick || !!s.busy} onClick={() => use("Rememberer")}>
+        <span className="pick-now">{s.picks.length ? t("picked", joinWords(s.picks.map((w) => w.text))) : ""}</span>
+        <Btn silent disabled={!s.picks.length || !!s.busy} onClick={() => use("Rememberer")}>
           <Art rows={icons.Rememberer} />
           {t("remember")}
         </Btn>
@@ -752,7 +788,7 @@ export default function LevelScreen(props: Props) {
   const birdsLeft = PIGEONS - s.pigeons.length;
   const unread = s.pigeons.filter((p) => p.home && !p.seen).length;
   const typedPapers = Object.values(s.items).filter((i): i is Extract<Item, { paper: "typed" }> => i.kind === "paper" && i.paper === "typed" && i.loc.at === "inv");
-  const picked = s.pick?.id ?? null;
+  const picked = s.picks.map((w) => w.id);
   const view = s.view;
 
   let overlay: ReactNode = null;
@@ -769,15 +805,31 @@ export default function LevelScreen(props: Props) {
         </div>
       </div>
     );
-  else if (view?.kind === "book")
+  else if (view?.kind === "book" && view.op === "wiki")
     overlay = (
-      <Book key={view.op} op={view.op} lang={lang} state={s.pages[view.op]} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem(view.op)} onTurnTo={() => turnTo(view.op)}>
+      <WikiBook lang={lang} state={s.wiki} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem("wiki")}>
+        {recall}
+      </WikiBook>
+    );
+  else if (view?.kind === "book") {
+    const op = view.op as Op;
+    overlay = (
+      <Book key={op} op={op} lang={lang} state={s.pages[op]} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem(op)} onTurnTo={() => turnTo(op)}>
         {recall}
       </Book>
     );
+  } else if (view?.kind === "peek")
+    overlay =
+      view.what === "drawer" ? (
+        <DrawerView lang={lang} pixels={s.sketch} onClose={closeView} />
+      ) : (
+        <Typewriter readOnly lang={lang} text={s.typing} picked={picked} onText={() => {}} onPick={pick} onTake={() => {}} onClose={closeView}>
+          {recall}
+        </Typewriter>
+      );
   else if (view?.kind === "typewriter")
     overlay = (
-      <Typewriter lang={lang} text={s.typing} picked={picked} onText={(v) => { s.typing = v; if (s.pick?.id.startsWith("typing")) s.pick = null; redraw(); }} onPick={pick} onTake={() => takePaper("typed")} onClose={closeView}>
+      <Typewriter lang={lang} text={s.typing} picked={picked} onText={(v) => { s.typing = v; s.picks = s.picks.filter((w) => !w.id.startsWith("typing")); redraw(); }} onPick={pick} onTake={() => takePaper("typed")} onClose={closeView}>
         {recall}
       </Typewriter>
     );
@@ -839,13 +891,12 @@ export default function LevelScreen(props: Props) {
     );
 
   return (
-    <div className={cx("game", props.layout.wide ? "wide" : "stack")}>
+    <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight")}>
       <header className="top">
         {props.layout.titled && <h1>{t("title")}</h1>}
-        <span className="turn">{t("level", level.id)} · {t("turn")} {String(s.turn).padStart(3, "0")}</span>
+        <span className="turn">{t("level", level.id)} · {capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`}</span>
         <nav>
           <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.wide && t("menu")}</Btn>
-          <Btn aria-label={t("wiki")} onClick={props.onWiki}><Icon name="book" />{props.layout.wide && t("wiki")}</Btn>
           <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.wide && t("setup")}</Btn>
           <Btn aria-label={t("restart")} onClick={props.onRestart}><Icon name="again" />{props.layout.wide && t("restart")}</Btn>
         </nav>
@@ -870,7 +921,7 @@ export default function LevelScreen(props: Props) {
             <section className="group">
               <h2>{t("books")}</h2>
               <div className="cells">
-                {OPS.map((op) => (
+                {BOOKS.map((op) => (
                   <div key={op} className={cx("cell", s.items[op].loc.at !== "shelf" && "ghosted")} data-drop="shelf">
                     {s.items[op].loc.at === "shelf" ? itemButton(s.items[op]) : <Art rows={bookArt(op)} />}
                   </div>
@@ -920,7 +971,7 @@ export default function LevelScreen(props: Props) {
           onRun={runScript}
           onStop={stopRun}
           onClear={() => { stopRun(); s.script = []; sfx.trash(); redraw(); }}
-          onHalt={(n) => { s.on = { ...s.on, [n]: false }; say(M("removed"), n); sfx.forget(); redraw(); }}
+          onHalt={(n) => { s.on = { ...s.on, [n]: false }; say(M("removed"), n); sfx.forget(); checkTries(); redraw(); }}
         />
       </div>
       {s.toast && (
@@ -934,7 +985,7 @@ export default function LevelScreen(props: Props) {
         <div className="end">
           <div className="splash">
             <h2 className="big-text">{t("gameOver")}</h2>
-            <p>{t("kickedDoorEnd")}</p>
+            <p>{s.lost === "tries" ? t("outOfTries") : t("kickedDoorEnd")}</p>
             <Btn big autoFocus onClick={props.onRestart}>{t("tryAgain")}</Btn>
           </div>
         </div>

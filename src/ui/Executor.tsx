@@ -5,7 +5,7 @@ import type { Dir } from "../game/render";
 import { Art, Btn, Icon, cx } from "./kit";
 import { justDragged, startDrag, unit, type Point } from "./drag";
 
-export const SPRITES = ["Mover", "Feeler", "Looker", "Rememberer", "Retriever", "Forgetter", "Adder", "Subtractor", "Multiplier", "Divider", "Answerer", "Knocker", "Kicker"];
+export const SPRITES = ["Mover", "Feeler", "Looker", "Interactor", "Rememberer", "Retriever", "Forgetter", "Adder", "Subtractor", "Multiplier", "Divider", "Answerer", "Knocker", "Kicker"];
 const icons = data.icons as Record<string, string[]>;
 
 export type Step = { id: number; name: string; dir: Dir; out: ((lang: Lang) => string) | null };
@@ -139,19 +139,19 @@ export default function Executor(p: Props) {
             </Btn>
             <Btn silent disabled={!p.script.length} onClick={p.onClear}>{t("clear")}</Btn>
           </div>
-          <div className="daemons">
-            {["Mover", "Feeler"].filter((n) => p.on[n]).map((n) => (
-              <span className="chip" key={n}>
-                <Art rows={icons[n]} />
-                {spriteName(p.lang, n)}
-                <Btn silent mini aria-label={`${t("remove")} ${spriteName(p.lang, n)}`} onClick={() => p.onHalt(n)}>
-                  <Icon name="close" />
-                </Btn>
-              </span>
-            ))}
-          </div>
           <div className="scroll grow" ref={list}>
             <div className="steps">
+              {["Mover", "Feeler"].filter((n) => p.on[n]).map((n) => (
+                <div className="brick step daemon" key={n}>
+                  <span className="brick-main">
+                    <span className="brick-icon"><Art rows={icons[n]} /></span>
+                    <span className="brick-text">{spriteName(p.lang, n)}</span>
+                  </span>
+                  <Btn silent mini aria-label={`${t("remove")} ${spriteName(p.lang, n)}`} onClick={() => p.onHalt(n)}>
+                    <Icon name="close" />
+                  </Btn>
+                </div>
+              ))}
               <div ref={anchor} className="anchor" />
               {shown.map((s, i) => (
                 <div key={s.id} className="step-wrap">

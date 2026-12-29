@@ -19,6 +19,21 @@ export function Bitmap({ pixels, className }: { pixels: boolean[]; className?: s
 type Tool = "pencil" | "brush" | "line" | "box" | "fill" | "eraser";
 type Props = { lang: Lang; pixels: boolean[]; onChange: (p: boolean[]) => void; onTake: () => void; onClose: () => void };
 
+/** The desk as seen from a step away. */
+export function DrawerView({ lang, pixels, onClose }: { lang: Lang; pixels: boolean[]; onClose: () => void }) {
+  return (
+    <Window title={translate(lang, "drawer")} onClose={onClose} wide>
+      <div className="scroll grow">
+        <div className="station">
+          <div className="easel">
+            <Bitmap pixels={pixels} className="draw-canvas pixelated" />
+          </div>
+        </div>
+      </div>
+    </Window>
+  );
+}
+
 export default function Drawer(p: Props) {
   const t = (k: string) => translate(p.lang, k);
   const [tool, setTool] = useState<Tool>("pencil");
