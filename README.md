@@ -44,3 +44,16 @@ MIT — see [LICENSE](./LICENSE).
 
 Arithmetic and unit conversions are solved in the browser. Other questions go to
 Pollinations.AI, then LLM7 (rate-limited, no uptime guarantee).
+
+## Saving
+
+Settings, character and unlocked levels live in `localStorage`, as does the
+unfinished state of each level. Restarting a level or starting a new campaign
+clears the level state.
+
+## Weather
+
+The welcome screen draws the local weather using
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0). The location comes from the
+browser or from a place chosen in Setup; place search falls back to
+OpenStreetMap Nominatim.

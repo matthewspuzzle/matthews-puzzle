@@ -3,6 +3,10 @@ import { setMix, unlockAudio } from "./game/audio";
 import { LEVELS } from "./game/levels";
 import { load, store, type Save, type Settings } from "./game/settings";
 import { setUnit } from "./ui/drag";
+import { clearRun, hasRun } from "./game/run";
+import { useWeather } from "./game/weather";
+import { translate } from "./game/i18n";
+import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
 import LevelScreen from "./screens/Level";
 import { Customize, Splash, Title } from "./screens/Front";
@@ -18,7 +22,7 @@ function measure() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const dpr = window.devicePixelRatio || 1;
-  const want = Math.min(w, h) < 600 ? 1.5 : w >= 1800 && h >= 960 ? 3 : 2;
+  const want = Math.min(w, h) < 600 ? 1.5 : w >= 3400 && h >= 1800 ? 5 : w >= 2400 && h >= 1300 ? 4 : w >= 1800 && h >= 960 ? 3 : 2;
   const u = Math.max(1, Math.floor(want * dpr + 0.01)) / dpr;
   setUnit(u);
   const root = document.documentElement.style;
@@ -37,6 +41,8 @@ export default function App() {
   const [layout, setLayout] = useState(measure);
   const { settings, look, unlocked } = save;
   const lang = settings.lang;
+  const sky = useWeather(settings.place);
+  const [owl, setOwl] = useNightOwl();
 
   useEffect(() => store(save), [save]);
   useEffect(() => {
@@ -61,17 +67,32 @@ export default function App() {
   const change = (s: Partial<Settings>) => setSave((v) => ({ ...v, settings: { ...v.settings, ...s } }));
   const toTitle = () => setScreen({ name: "title" });
   const splash = (index: number) => setScreen({ name: "splash", index });
-  const enter = (index: number) => setScreen({ name: "level", index, attempt: Date.now() });
+  const enter = (index: number) => {
+    setSave((v) => ({ ...v, last: index }));
+    setScreen({ name: "level", index, attempt: Date.now() });
+  };
+  const newCampaign = () => {
+    LEVELS.forEach((_, i) => clearRun(i));
+    setSave((v) => ({ ...v, last: 0 }));
+    splash(0);
+  };
+  const last = Math.min(save.last ?? unlocked - 1, LEVELS.length - 1);
+  const resume = unlocked > 1 || hasRun(last) ? last : null;
 
   return (
     <div className={settings.invert ? "root negative" : "root"} onContextMenu={(e) => e.preventDefault()}>
+      {/* nothing underneath can be reached while the owl is talking */}
+      <div className="screens" inert={owl !== null}>
       {screen.name === "title" && (
         <Title
           lang={lang}
           look={look}
           unlocked={Math.min(unlocked, LEVELS.length)}
+          resume={resume}
+          weather={sky.weather}
+          where={typeof settings.place === "string" ? translate(lang, "yourPlace") : settings.place.name}
           onStart={splash}
-          onNew={() => splash(0)}
+          onNew={newCampaign}
           onCustomize={() => setScreen({ name: "customize" })}
           onSetup={() => setModal("setup")}
         />
@@ -87,19 +108,21 @@ export default function App() {
           settings={settings}
           look={look}
           layout={layout}
-          paused={modal !== null}
+          paused={modal !== null || owl !== null}
           onMenu={toTitle}
           onRestart={() => enter(screen.index)}
           onSetup={() => setModal("setup")}
           onWin={(stats) => {
             const next = screen.index + 1;
-            setSave((v) => ({ ...v, unlocked: Math.max(v.unlocked, Math.min(next + 1, LEVELS.length)) }));
+            setSave((v) => ({ ...v, last: Math.min(next, LEVELS.length - 1), unlocked: Math.max(v.unlocked, Math.min(next + 1, LEVELS.length)) }));
             setModal(null);
             setScreen({ name: "splash", index: next, cleared: stats });
           }}
         />
       )}
-      {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} />}
+      {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} status={sky.status} onRetry={sky.retry} />}
+      </div>
+      {owl && <NightOwl lang={lang} state={owl} onState={setOwl} />}
     </div>
   );
 }

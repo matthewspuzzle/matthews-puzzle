@@ -80,7 +80,7 @@ export default function Typewriter(p: Props) {
         ))}
         <div className="key-row">
           <button type="button" className="key wide-key" onClick={() => { if (p.text) change(p.text.slice(0, -1)); }}>←</button>
-          <button type="button" className="key space-key" onClick={() => press(" ")}>␣</button>
+          <button type="button" className="key space-key" aria-label={t("space")} onClick={() => press(" ")} />
           <button type="button" className="key wide-key" onClick={() => { caps.current = !caps.current; setDown(caps.current ? "CAPS" : ""); sfx.tab(); }}>Aa</button>
         </div>
       </div>

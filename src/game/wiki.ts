@@ -47,13 +47,13 @@ export const WIKI: Record<Lang, WikiPage[]> = {
     { title: "CONTROLS", body: ["Walk: arrows, WASD, swipe.", "Drop: Q or drag to map.", "Close: Esc.", "Touch drag: hold first."] },
     { title: "SPRITES I", sprites: A },
     { title: "SPRITES II", sprites: B },
-    { title: "CREDITS", body: ["Concept: Matthew.", "Font: Fusion Pixel by TakWolf, OFL 1.1.", "Pigeons: Pollinations.AI, LLM7."] },
+    { title: "CREDITS", body: ["Concept: Matthew.", "Font: Fusion Pixel by TakWolf, OFL 1.1.", "Pigeons: Pollinations.AI, LLM7.", "Weather: Open-Meteo.com, CC BY 4.0.", "Places: © OpenStreetMap."] },
   ],
   zh: [
     { title: "規則", body: ["找到出路。", "記憶：8 格。", "心智：-20 至 20。", "信鴿：每關 2 隻。限打字紙，50 字元。", "第 2 關起：30 次。"] },
     { title: "操作", body: ["行走：方向鍵、WASD、滑動。", "丟下：Q 或拖到地圖。", "關閉：Esc。", "觸控拖曳：先按住。"] },
     { title: "精靈 一", sprites: A },
     { title: "精靈 二", sprites: B },
-    { title: "製作", body: ["構想：Matthew。", "字型：TakWolf 縫合像素字型，OFL 1.1。", "信鴿：Pollinations.AI、LLM7。"] },
+    { title: "製作", body: ["構想：Matthew。", "字型：TakWolf 縫合像素字型，OFL 1.1。", "信鴿：Pollinations.AI、LLM7。", "天氣：Open-Meteo.com，CC BY 4.0。", "地名：© OpenStreetMap。"] },
   ],
 };

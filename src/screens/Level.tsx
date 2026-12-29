@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import data from "../game/original.json";
-import { bookName, spriteName, translate, type Lang } from "../game/i18n";
+import { spriteName, translate } from "../game/i18n";
+import { M, type Msg } from "../game/msg";
+import { clearRun, loadRun, saveRun } from "../game/run";
+import { GAME_OVER_ART } from "../game/gameover";
 import { playMusic, sfx, type Track } from "../game/audio";
 import { joinWords } from "../game/words";
 import { MIND_LIMIT, OPS, abs, compute, format, parse, type Op } from "../game/num";
@@ -28,11 +31,7 @@ const icons = data.icons as Record<string, string[]>;
 type Loc = { at: "shelf" } | { at: "inv"; slot: number } | { at: "floor"; cell: Cell; armed: boolean; from: Loc };
 type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
 type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" };
-type Msg = (l: Lang) => string;
-type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number };
-
-const M = (key: string, ...args: (string | number | Msg)[]): Msg => (l) =>
-  translate(l, key, ...args.map((a) => (typeof a === "function" ? a(l) : a)));
+type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number; paper?: Extract<Item, { paper: "typed" }> };
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
 const GLOBE = ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."];
@@ -67,7 +66,7 @@ export default function LevelScreen(props: Props) {
   const [, setVersion] = useState(0);
   const redraw = () => setVersion((v) => v + 1);
 
-  const init = () => ({
+  const fresh = () => ({
     cell: level.start,
     dir: "down" as Dir,
     ...posOf(level.start),
@@ -100,7 +99,34 @@ export default function LevelScreen(props: Props) {
     lost: "kick" as "kick" | "tries",
     ticker: null as { name?: string; msg: Msg } | null,
   });
-  const state = useRef<ReturnType<typeof init> | null>(null);
+  // pick the level up where it was left; anything that was mid-motion is at rest again
+  const init = (): ReturnType<typeof fresh> => {
+    const base = fresh();
+    const saved = loadRun<ReturnType<typeof fresh>>(props.index);
+    if (!saved || !Array.isArray(saved.cell) || saved.cell[0] >= level.w || saved.cell[1] >= level.h || !saved.items) return base;
+    const now = performance.now();
+    return {
+      ...base,
+      ...saved,
+      // anything a save lacks comes from the fresh level
+      on: { ...base.on, ...saved.on },
+      items: { ...base.items, ...saved.items },
+      pages: { ...base.pages, ...saved.pages },
+      ...posOf(saved.cell),
+      running: false,
+      runId: 0,
+      current: null,
+      toast: null,
+      busy: null,
+      act: null,
+      actAt: 0,
+      view: null,
+      picks: [],
+      phase: "play",
+      pigeons: (saved.pigeons ?? []).map((p) => ({ ...p, left: now, landed: -1e5 })),
+    };
+  };
+  const state = useRef<ReturnType<typeof fresh> | null>(null);
   if (!state.current) state.current = init();
   const s = state.current;
 
@@ -323,7 +349,7 @@ export default function LevelScreen(props: Props) {
       sfx.snap();
       return redraw();
     }
-    if (s.busy) return deny(M("busy", (l) => spriteName(l, s.busy ?? name)));
+    if (s.busy) return deny(M("busy", M("@sprite", s.busy ?? name)));
     if (spent()) return deny(M("outOfTries"), name);
     s.busy = name;
     s.turn++;
@@ -428,7 +454,7 @@ export default function LevelScreen(props: Props) {
   // ---------------------------------------------------------- items
   const itemAt = (slot: number) => Object.values(s.items).find((i) => i.loc.at === "inv" && i.loc.slot === slot);
   const freeSlot = () => Array.from({ length: SLOTS }, (_, i) => i).find((i) => !itemAt(i));
-  const itemName = (i: Item): Msg => (l) => (i.kind === "book" ? (i.op === "wiki" ? translate(l, "wiki") : bookName(l, i.op)) : translate(l, i.paper === "typed" ? "typedPaper" : "drawnPaper"));
+  const itemName = (i: Item): Msg => (i.kind === "book" ? (i.op === "wiki" ? M("wiki") : M("@book", i.op)) : M(i.paper === "typed" ? "typedPaper" : "drawnPaper"));
   const itemArt = (i: Item) => (i.kind === "book" ? bookArt(i.op) : PAPER_ART[i.paper]);
 
   const dropItem = (id: string) => {
@@ -485,22 +511,25 @@ export default function LevelScreen(props: Props) {
     if (!paper || paper.kind !== "paper" || paper.paper !== "typed") return;
     if (s.pigeons.length >= PIGEONS) return deny(M("pigeonLost"));
     const q = Array.from(paper.text).slice(0, 50).join("");
-    const bird: Pigeon = { id: s.nextId++, q, a: "", home: false, seen: false, left: performance.now(), landed: 0 };
+    const bird: Pigeon = { id: s.nextId++, q, a: "", home: false, seen: false, left: performance.now(), landed: 0, paper };
     delete s.items[paperId];
     s.pigeons = [...s.pigeons, bird];
-    const ctl = new AbortController();
-    aborts.current.add(ctl);
     say(M("pigeonSent"));
     sfx.swish();
     open(null);
+    fly(bird);
+  };
+  const fly = (bird: Pigeon) => {
+    const ctl = new AbortController();
+    aborts.current.add(ctl);
     const toast = (msg: Msg) => {
       const id = s.nextId++;
       s.toast = { id, msg };
       later(() => { if (s.toast?.id === id) { s.toast = null; redraw(); } }, 5000);
     };
-    Promise.all([ask(q, ctl.signal), new Promise((r) => later(() => r(null), 2800))])
+    Promise.all([ask(bird.q, ctl.signal), new Promise((r) => later(() => r(null), 2800))])
       .then(([res]) => {
-        if (dead.current) return;
+        if (dead.current || ctl.signal.aborted) return;
         if ("answer" in res) {
           Object.assign(bird, { a: res.answer, home: true, landed: performance.now(), seen: s.view?.kind === "pigeon" });
           say(M("pigeonLanded"));
@@ -510,8 +539,11 @@ export default function LevelScreen(props: Props) {
           s.pigeons = s.pigeons.filter((p) => p !== bird);
           const msg = M(res.fail === "declined" ? "pigeonDeclined" : "pigeonLost");
           // the paper comes back with the empty-handed pigeon
-          const slot = freeSlot();
-          s.items[paperId] = { ...paper, loc: slot === undefined ? { at: "floor", cell: s.cell, armed: false, from: { at: "shelf" } } : { at: "inv", slot } };
+          const paper = bird.paper;
+          if (paper) {
+            const slot = freeSlot();
+            s.items[paper.id] = { ...paper, loc: slot === undefined ? { at: "floor", cell: s.cell, armed: false, from: { at: "shelf" } } : { at: "inv", slot } };
+          }
           say(msg);
           toast(msg);
           sfx.deny();
@@ -547,6 +579,35 @@ export default function LevelScreen(props: Props) {
     redraw();
   };
 
+  // ---------------------------------------------------------- saving
+  const discard = useRef(false);
+  const persist = () => {
+    if (discard.current) return;
+    if (s.phase !== "play") clearRun(props.index);
+    else if (!s.busy) saveRun(props.index, s); // mid-action: keep the save from just before it
+  };
+  const saver = useRef(persist);
+  saver.current = persist;
+  useEffect(() => saver.current());
+  useEffect(() => {
+    // turning a book page does not redraw the level, so save on the way out too
+    const save = () => saver.current();
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      save();
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+    };
+  }, []);
+  const restart = () => {
+    discard.current = true;
+    clearRun(props.index);
+    props.onRestart();
+  };
+  const flyRef = useRef(fly);
+  flyRef.current = fly;
+
   // ---------------------------------------------------------- effects
   const api = useRef({ move, closeView, dropItem, deny });
   api.current = { move, closeView, dropItem, deny };
@@ -554,6 +615,8 @@ export default function LevelScreen(props: Props) {
   useEffect(() => {
     dead.current = false;
     playMusic(`l${level.id}` as Track);
+    // pigeons that were still out when the game closed set off again
+    state.current!.pigeons.filter((p) => !p.home).forEach((p) => flyRef.current(p));
     return () => {
       dead.current = true;
       timers.current.forEach(clearTimeout);
@@ -898,7 +961,7 @@ export default function LevelScreen(props: Props) {
         <nav>
           <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.wide && t("menu")}</Btn>
           <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.wide && t("setup")}</Btn>
-          <Btn aria-label={t("restart")} onClick={props.onRestart}><Icon name="again" />{props.layout.wide && t("restart")}</Btn>
+          <Btn aria-label={t("restart")} onClick={restart}><Icon name="again" />{props.layout.wide && t("restart")}</Btn>
         </nav>
       </header>
       <div className="board">
@@ -984,9 +1047,10 @@ export default function LevelScreen(props: Props) {
       {s.phase === "over" && (
         <div className="end">
           <div className="splash">
+            <Art rows={GAME_OVER_ART[s.lost]} n={3} className="culprit" />
             <h2 className="big-text">{t("gameOver")}</h2>
             <p>{s.lost === "tries" ? t("outOfTries") : t("kickedDoorEnd")}</p>
-            <Btn big autoFocus onClick={props.onRestart}>{t("tryAgain")}</Btn>
+            <Btn big autoFocus onClick={restart}>{t("tryAgain")}</Btn>
           </div>
         </div>
       )}

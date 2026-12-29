@@ -282,8 +282,56 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
   box-shadow: 0 0 0 calc(var(--u) * 2) var(--bg), 0 0 0 calc(var(--u) * 3) var(--fg); max-width: calc(100% - var(--u) * 8); }
 .banner { background: var(--fg); color: var(--bg); padding: var(--u) calc(var(--u) * 12); }
 .cleared { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 4); }
-.end { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; overflow-y: auto; background: var(--bg); animation: blink 90ms step-end both; }
+.end { position: fixed; inset: 0; z-index: 30; display: flex; overflow-y: auto; padding: calc(var(--u) * 8); background: var(--bg); animation: blink 90ms step-end both; }
 .splash { display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u) * 10); }
+.end > .splash { margin: auto; max-width: 100%; }
+.culprit { max-width: 100%; }
+
+/* ---------- welcome screen: splash line and weather ---------- */
+.screens { display: contents; }
+.front-stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; isolation: isolate; }
+.front-stage > .front { position: relative; z-index: 1; }
+.backdrop { position: absolute; top: 0; left: 0; pointer-events: none; }
+.front-stage { overflow: hidden; }
+.sky-caption { position: relative; z-index: 1; flex: none; text-align: center; color: #888; padding: 0 calc(var(--u) * 4) var(--u); overflow-wrap: anywhere; }
+.title-screen { width: 100%; }
+.title-head, .title-actions { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 10); max-width: 100%; min-width: 0; }
+/* two lines are always reserved, so a new splash never shifts the menu */
+.splash-line { width: min(100%, calc(var(--u) * 250)); min-height: calc(var(--u) * 32); display: grid; place-items: center; text-align: center; text-wrap: balance; }
+.splash-line span { animation: blink 90ms step-end both; }
+
+/* ---------- location setting ---------- */
+.location { display: flex; flex-direction: column; gap: calc(var(--u) * 5); border-top: var(--u) solid var(--fg); padding-top: calc(var(--u) * 6); min-width: 0; }
+.location-now { overflow-wrap: anywhere; opacity: 0.75; }
+.location-search { display: flex; align-items: center; gap: calc(var(--u) * 4); }
+.location-search input { flex: 1; min-width: 0; width: 0; padding: var(--u) calc(var(--u) * 3); border: var(--u) solid var(--fg); user-select: text; -webkit-user-select: text; }
+.location .place { max-width: none; }
+.location .place .px-face { justify-content: flex-start; text-align: left; }
+.place b { font-weight: 400; display: block; }
+.place small { opacity: 0.75; }
+.credit { opacity: 0.6; }
+
+/* ---------- night owl ---------- */
+.owl { position: fixed; inset: 0; z-index: 60; display: flex; overflow-y: auto; padding: calc(var(--u) * 8); background: var(--bg); color: var(--fg); }
+.owl-card { margin: auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u) * 8); max-width: min(100%, calc(var(--u) * 260)); }
+.owl-title { font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 30); text-wrap: balance; }
+.dim { opacity: 0.7; }
+
+/* short and wide: the welcome screen sits in two columns */
+@media (max-height: 560px) and (min-width: 560px) {
+  .title-screen { flex-direction: row; justify-content: center; gap: calc(var(--u) * 24); }
+  .title-head, .title-actions { flex: 0 1 calc(var(--u) * 210); gap: calc(var(--u) * 6); }
+  .title-head .logo { font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 30); }
+  .title-actions .px-btn.big { min-height: calc(var(--u) * 20); }
+}
+@media (max-height: 520px) {
+  .front { padding: calc(var(--u) * 4); }
+  .end .splash, .owl-card { gap: calc(var(--u) * 4); }
+  .culprit { zoom: 0.67; }
+}
+@media (max-width: 360px) {
+  .logo { font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 30); }
+}
 
 @media (max-height: 640px) { .book-veil .ticker, .book-veil .memory > span { display: none; } }
 @media (max-width: 420px) {

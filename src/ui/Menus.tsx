@@ -3,8 +3,12 @@ import { translate } from "../game/i18n";
 import { sfx } from "../game/audio";
 import type { Settings } from "../game/settings";
 import { Btn, Slider, Window } from "./kit";
+import LocationSetting from "./LocationSetting";
+import type { Status } from "../game/weather";
 
-export function Setup({ settings, onChange, onClose }: { settings: Settings; onChange: (s: Partial<Settings>) => void; onClose: () => void }) {
+type Props = { settings: Settings; onChange: (s: Partial<Settings>) => void; onClose: () => void; status: Status; onRetry: () => void };
+
+export function Setup({ settings, onChange, onClose, status, onRetry }: Props) {
   const lang = settings.lang;
   const t = (k: string) => translate(lang, k);
   const toggle = (label: string, value: boolean, set: (v: boolean) => void) => (
@@ -43,6 +47,7 @@ export function Setup({ settings, onChange, onClose }: { settings: Settings; onC
               <Btn on={lang === "zh"} onClick={() => onChange({ lang: "zh" })}>繁體中文</Btn>
             </span>
           </div>
+          <LocationSetting lang={lang} place={settings.place} status={status} onPlace={(place) => onChange({ place })} onRetry={onRetry} />
         </div>
       </div>
     </Window>

@@ -1,5 +1,8 @@
 // Title, character customisation and level splash screens.
 import { useEffect, useState } from "react";
+import { SPLASH, nextSplash } from "../game/splash";
+import { SKY_NAME, type Weather } from "../game/weather";
+import Backdrop from "../ui/Backdrop";
 import { translate, type Lang } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
 import { LEVELS } from "../game/levels";
@@ -11,39 +14,74 @@ type TitleProps = {
   lang: Lang;
   look: Look;
   unlocked: number;
+  /** Level to go back to, if there is anything to go back to. */
+  resume: number | null;
+  weather: Weather | null;
+  where: string;
   onStart: (level: number) => void;
   onNew: () => void;
   onCustomize: () => void;
   onSetup: () => void;
 };
 
+function SplashLine({ lang }: { lang: Lang }) {
+  const [line, setLine] = useState(() => nextSplash());
+  // a fresh timer after every change, so a tapped line gets its full turn
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLine(nextSplash(line)), 7000);
+    return () => window.clearTimeout(timer);
+  }, [line]);
+  return (
+    <button type="button" className="splash-line" title={translate(lang, "splashNext")} onClick={() => { sfx.click(); setLine(nextSplash(line)); }}>
+      <span key={line}>{SPLASH[line][lang === "zh" ? 1 : 0]}</span>
+    </button>
+  );
+}
+
 export function Title(p: TitleProps) {
   const t = (k: string, ...a: (string | number)[]) => translate(p.lang, k, ...a);
+  const [sure, setSure] = useState(false);
   useEffect(() => playMusic("title"), []);
+  const resume = p.resume !== null;
   return (
-    <div className="front">
-      <div className="front-inner">
-        <h1 className="logo">{t("title")}</h1>
-        <p>{t("subtitle")}</p>
-        <div className="stage-floor">
-          <CharacterView look={p.look} walking n={4} dir="down" />
-        </div>
-        <div className="menu">
-          {p.unlocked > 1 && <Btn big autoFocus onClick={() => p.onStart(p.unlocked - 1)}><Icon name="play" />{t("cont")}</Btn>}
-          <Btn big autoFocus={p.unlocked <= 1} onClick={p.onNew}>{p.unlocked <= 1 && <Icon name="play" />}{t("newGame")}</Btn>
-          <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
-          <div className="row center">
-            <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
+    <div className="front-stage">
+      {p.weather && <Backdrop weather={p.weather} />}
+      <div className="front">
+        <div className="front-inner title-screen">
+          <div className="title-head">
+            <h1 className="logo">{t("title")}</h1>
+            <SplashLine lang={p.lang} />
+            <div className="stage-floor">
+              <CharacterView look={p.look} walking n={4} dir="down" />
+            </div>
+          </div>
+          <div className="title-actions">
+            <div className="menu">
+              {resume && <Btn big autoFocus onClick={() => p.onStart(p.resume!)}><Icon name="play" />{t("cont")}</Btn>}
+              {/* starting over erases saved levels, so it asks twice */}
+              <Btn big autoFocus={!resume} onClick={() => (resume && !sure ? setSure(true) : p.onNew())} onBlur={() => setSure(false)}>
+                {!resume && <Icon name="play" />}{sure ? t("eraseSure") : t("newGame")}
+              </Btn>
+              <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
+              <div className="row center">
+                <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
+              </div>
+            </div>
+            <div className="level-picks">
+              {LEVELS.map((lv, i) => (
+                <Btn key={lv.id} disabled={i >= p.unlocked} onClick={() => p.onStart(i)} title={lv.name[p.lang === "zh" ? 1 : 0]}>
+                  {i < p.unlocked ? lv.id : "?"}
+                </Btn>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="level-picks">
-          {LEVELS.map((lv, i) => (
-            <Btn key={lv.id} disabled={i >= p.unlocked} onClick={() => p.onStart(i)} title={lv.name[p.lang === "zh" ? 1 : 0]}>
-              {i < p.unlocked ? lv.id : "?"}
-            </Btn>
-          ))}
-        </div>
       </div>
+      {p.weather && (
+        <p className="sky-caption">
+          {p.where} · {SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]} {p.weather.temp}°C
+        </p>
+      )}
     </div>
   );
 }
