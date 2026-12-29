@@ -1,17 +1,27 @@
-// 104 x 104 logical pixels, shown at whole-number scales only. Pure black and white.
+// Logical pixels, shown at whole device-pixel scales only. Pure black and white.
 export type Dir = "up" | "down" | "left" | "right";
 export type Cell = [number, number];
 
-export const SIZE = 104;
-export const START: Cell = [0, 2];
-export const DOOR_CELL: Cell = [2, 1];
-export const EXIT: Cell = [2, 0];
+export const COLS = 7;
+export const ROWS = 5;
+export const WIDTH = COLS * 32 + 8;
+export const HEIGHT = ROWS * 32 + 8;
+export const START: Cell = [0, 4];
+export const DOOR_CELL: Cell = [6, 1];
+export const EXIT: Cell = [6, 0];
+/** A note is pinned to the wall you face from this cell. */
+export const NOTE: { cell: Cell; dir: Dir } = { cell: [0, 0], dir: "up" };
 
 export const DELTA: Record<Dir, Cell> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
-const LINKS = ["0,2-0,1", "0,1-0,0", "0,0-1,0", "1,0-1,1", "1,1-2,1", "0,2-1,2", "1,2-2,2"];
-export const linked = (a: Cell, b: Cell) =>
-  LINKS.includes(`${a}-${b}`) || LINKS.includes(`${b}-${a}`);
+// The exit room has no link here: the door is its only way in.
+const LINKS = new Set([
+  "0,4-0,3", "0,3-0,2", "0,2-0,1", "0,1-0,0", "0,0-1,0", "1,0-1,1", "1,1-1,2", "1,2-1,3", "1,3-2,3",
+  "2,3-2,4", "2,4-1,4", "2,4-3,4", "3,4-4,4", "4,4-4,3", "4,3-4,2", "4,2-5,2", "5,2-6,2", "6,2-6,1",
+  "6,1-5,1", "5,1-4,1", "4,1-3,1", "3,1-3,2", "3,2-2,2", "2,2-2,1", "2,1-2,0", "2,0-3,0", "3,0-4,0",
+  "4,0-5,0", "3,2-3,3", "6,2-6,3", "6,3-6,4", "6,4-5,4", "5,4-5,3",
+]);
+export const linked = (a: Cell, b: Cell) => LINKS.has(`${a}-${b}`) || LINKS.has(`${b}-${a}`);
 
 // ---- the Mover: 16 x 20, O = white, X = black ----
 const HEAD = {
@@ -107,10 +117,10 @@ export interface Scene {
   dir: Dir;
   frame: number;
   bob: number;
-  blink: boolean;
   act: "knock" | "kick" | null;
   open: boolean;
   shake: number;
+  drops: { cell: Cell; mark: string[] }[];
 }
 
 export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
@@ -119,12 +129,12 @@ export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
     g.fillRect(x, y, w, h);
   };
   g.setTransform(1, 0, 0, 1, 0, 0);
-  rect(0, 0, SIZE, SIZE, "#000");
+  rect(0, 0, WIDTH, HEIGHT, "#000");
   g.setTransform(1, 0, 0, 1, s.shake, 0);
 
   // floor tiles
-  for (let cx = 0; cx < 3; cx++)
-    for (let cy = 0; cy < 3; cy++) {
+  for (let cx = 0; cx < COLS; cx++)
+    for (let cy = 0; cy < ROWS; cy++) {
       const X = 4 + cx * 32, Y = 4 + cy * 32;
       rect(X + 5, Y + 6, 1, 1);
       rect(X + 24, Y + 11, 2, 1);
@@ -139,36 +149,46 @@ export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
         if (!mortar) rect(i, j, 1, 1);
       }
   };
-  for (let cx = 0; cx < 3; cx++)
-    for (let cy = 0; cy < 3; cy++) {
-      if (cx < 2 && !linked([cx, cy], [cx + 1, cy])) brick(34 + cx * 32, 2 + cy * 32, 4, 36);
-      if (cy < 2 && !linked([cx, cy], [cx, cy + 1])) brick(2 + cx * 32, 34 + cy * 32, 36, 4);
+  for (let cx = 0; cx < COLS; cx++)
+    for (let cy = 0; cy < ROWS; cy++) {
+      if (cx < COLS - 1 && !linked([cx, cy], [cx + 1, cy])) brick(34 + cx * 32, 2 + cy * 32, 4, 36);
+      if (cy < ROWS - 1 && !linked([cx, cy], [cx, cy + 1])) brick(2 + cx * 32, 34 + cy * 32, 36, 4);
     }
-  brick(0, 0, 104, 4);
-  brick(0, 100, 104, 4);
-  brick(0, 4, 4, 96);
-  brick(100, 4, 4, 96);
+  brick(0, 0, WIDTH, 4);
+  brick(0, HEIGHT - 4, WIDTH, 4);
+  brick(0, 4, 4, HEIGHT - 8);
+  brick(WIDTH - 4, 4, 4, HEIGHT - 8);
 
-  // the door, between the middle-right cell and the top-right cell
-  rect(68, 34, 32, 4, "#000");
-  brick(68, 34, 8, 4);
-  brick(92, 34, 8, 4);
+  // the note on the wall
+  const nx = 4 + NOTE.cell[0] * 32 + 10, ny = 4 + NOTE.cell[1] * 32 - 3;
+  rect(nx - 1, ny - 1, 14, 12, "#000");
+  rect(nx, ny, 12, 10);
+  rect(nx + 5, ny, 2, 2, "#000");
+  rect(nx + 2, ny + 4, 8, 1, "#000");
+  rect(nx + 2, ny + 6, 6, 1, "#000");
+
+  // the door, in the wall below the exit room
+  const dx0 = 4 + DOOR_CELL[0] * 32, dy0 = 4 + DOOR_CELL[1] * 32 - 2;
+  rect(dx0, dy0, 32, 4, "#000");
+  brick(dx0, dy0, 8, 4);
+  brick(dx0 + 24, dy0, 8, 4);
+  const top = dy0 - 12;
   if (s.open) {
-    rect(75, 22, 2, 16);
-    rect(91, 22, 2, 16);
-    rect(75, 22, 18, 2);
-    rect(78, 25, 2, 13); // door swung inwards
+    rect(dx0 + 7, top, 2, 16);
+    rect(dx0 + 23, top, 2, 16);
+    rect(dx0 + 7, top, 18, 2);
+    rect(dx0 + 10, top + 3, 2, 13); // door swung inwards
   } else {
-    rect(75, 22, 18, 17);
-    rect(77, 24, 14, 15, "#000");
-    rect(81, 24, 1, 15);
-    rect(86, 24, 1, 15);
-    rect(89, 34, 2, 2);
+    rect(dx0 + 7, top, 18, 17);
+    rect(dx0 + 9, top + 2, 14, 15, "#000");
+    rect(dx0 + 13, top + 2, 1, 15);
+    rect(dx0 + 18, top + 2, 1, 15);
+    rect(dx0 + 21, top + 12, 2, 2);
     // a sheet of paper is pinned to it, too small to read from here
-    rect(79, 26, 10, 8);
-    rect(81, 28, 6, 1, "#000");
-    rect(81, 30, 4, 1, "#000");
-    rect(83, 25, 2, 2, "#000");
+    rect(dx0 + 11, top + 4, 10, 8);
+    rect(dx0 + 13, top + 6, 6, 1, "#000");
+    rect(dx0 + 13, top + 8, 4, 1, "#000");
+    rect(dx0 + 15, top + 3, 2, 2, "#000");
   }
 
   // the Mover
@@ -182,6 +202,18 @@ export function drawWorld(g: CanvasRenderingContext2D, s: Scene) {
       rect(s.x + i, s.y + j + dy, 1, 1, c === "O" ? "#fff" : "#000");
     }
   });
+
+  // books lying on the floor
+  const piles = new Map<string, number>();
+  for (const d of s.drops) {
+    const n = piles.get(`${d.cell}`) ?? 0;
+    piles.set(`${d.cell}`, n + 1);
+    const bx = 4 + d.cell[0] * 32 + 2 + (n % 2) * 19, by = 4 + d.cell[1] * 32 + 20 - Math.floor(n / 2) * 17;
+    rect(bx - 1, by - 1, 13, 13, "#000");
+    rect(bx, by, 11, 11);
+    rect(bx + 1, by + 1, 1, 9, "#000");
+    d.mark.forEach((row, j) => [...row].forEach((c, i) => c === "X" && rect(bx + 4 + i, by + 3 + j, 1, 1, "#000")));
+  }
 
   if (s.act) {
     const [dx, dy] = DELTA[s.dir];

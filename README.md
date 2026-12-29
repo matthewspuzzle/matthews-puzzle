@@ -1,9 +1,8 @@
 # Matthew's Puzzle
 
-A black-and-white pixel maze puzzle. Walk a small figure through a maze built
-from three rooms by three rooms and program its unusually literal brain with
-draggable blocks: look, remember, add, answer, and more. Work out what the door
-is asking for and reach the exit to clear the level.
+A black-and-white pixel maze puzzle. Walk a small figure through a 7 × 5 room
+maze, use its Knowledge Sprites (actions), and open the Knowledge Books for
+arithmetic too big for the mind. English and Traditional Chinese.
 
 ## Tech stack
 
@@ -29,16 +28,18 @@ npm run build    # produce dist/index.html (single-file build)
 npm run preview  # preview the production build locally
 ```
 
-Move the figure with the arrow keys or WASD. Use the on-screen TOOLBAR to search
-and drag blocks into the EXECUTOR, then run them.
+Move with the arrow keys or WASD.
 
 ## How to play
 
-1. Run **Mover** and **Feeler** to walk the figure and sense walls and gaps.
-2. Stand at the door and run **Looker** to read the note pinned there.
-3. Use **Rememberer** to store the pieces, **Adder** to combine the numbers, and
-   **Answerer** to say the result at the door.
-4. Reach the exit to clear the level. Restart any time from the header.
+1. Walk the maze. **Looker** reads notes on walls and the sheet on the door.
+2. Pick a piece and use **Rememberer** to store it (8 memory slots).
+3. Mark two numbers and use a math sprite (operands from -20 to 20), then
+   **Retriever**. For anything larger, open a Knowledge Book and pick a result.
+4. Mark the answer and use **Answerer** at the door, then walk through.
+
+Books can be dropped (drag to the map, or press Q) and picked up again.
+Knowledge Sprites cannot be dropped.
 
 ## Project structure
 
@@ -46,11 +47,11 @@ and drag blocks into the EXECUTOR, then run them.
 index.html              Vite entry point
 src/main.tsx            React bootstrap
 src/App.tsx             Game screen and logic
-src/game/               World model, blocks, and audio
+src/game/               World model, sprites, arithmetic, text, and audio
+src/ui/KnowledgeBook.tsx  The endless books
 src/ui/pixel.tsx        Pixel-art UI components
 src/utils/cn.ts         className helper (clsx + tailwind-merge)
-src/assets/             Font assets
-shots/                  Screenshots
+src/assets/             Fusion Pixel Font (OFL 1.1)
 ```
 
 ## License

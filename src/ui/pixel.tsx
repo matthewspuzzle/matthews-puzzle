@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type PointerEvent as RPointerEvent } from "react";
 import { sfx } from "../game/audio";
-import type { Category } from "../game/modules";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -43,63 +42,6 @@ export function Btn({ silent, on, className, onClick, children, ...rest }: BtnPr
     >
       <span className="px-face">{children}</span>
     </button>
-  );
-}
-
-// ---------- Scratch-shaped pixel block ----------
-function Pattern({ cat, x, y }: { cat: Category; x: number; y: number }) {
-  const cells: ReactNode[] = [];
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 10; j++) {
-      const fill = {
-        Body: true,
-        Senses: j % 2 === 0,
-        Memory: (i + j) % 2 === 0,
-        Math: i % 2 === 0,
-        Speech: (i + j) % 4 < 2,
-        Physical: j % 3 !== 2 && (i + (Math.floor(j / 3) % 2) * 2) % 4 !== 3,
-      }[cat];
-      if (fill) cells.push(<rect key={`${i}-${j}`} x={x + i * 2} y={y + j * 2} width={2} height={2} />);
-    }
-  return <g fill="currentColor">{cells}</g>;
-}
-
-export function Swatch({ cat }: { cat: Category }) {
-  return (
-    <svg width={8} height={20} shapeRendering="crispEdges" aria-hidden>
-      <Pattern cat={cat} x={0} y={0} />
-    </svg>
-  );
-}
-
-const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-
-export function Block({ label, cat, sockets, active }: { label: string; cat: Category; sockets?: string[]; active?: boolean }) {
-  const parts = (sockets ?? []).map((s) => short(s, 10));
-  const widths = parts.map((s) => Math.max(2, s.length) * 8 + 8);
-  const textX = 22;
-  const W = Math.max(104, textX + label.length * 8 + widths.reduce((a, b) => a + b + 4, 0) + 16);
-  const H = 36;
-  const d = `M1 5H3V3H5V1H14V3H16V5H18V7H34V5H36V3H38V1H${W - 5}V3H${W - 3}V5H${W - 1}V${H - 5}H${W - 3}V${H - 3}H${W - 5}V${H - 1}H38V${H + 1}H36V${H + 3}H34V${H + 5}H18V${H + 3}H16V${H + 1}H14V${H - 1}H5V${H - 3}H3V${H - 5}H1Z`;
-  let x = textX + label.length * 8 + 6;
-  return (
-    <svg className={cx("px-block", active && "is-active")} width={W} height={H + 6} shapeRendering="crispEdges">
-      <path d={d} className="bk-body" strokeWidth={2} />
-      <g className="bk-ink">
-        <Pattern cat={cat} x={6} y={10} />
-      </g>
-      <text x={textX} y={26} className="bk-text">{label}</text>
-      {parts.map((s, i) => {
-        const at = x;
-        x += widths[i] + 4;
-        return (
-          <g key={i}>
-            <rect x={at} y={10} width={widths[i]} height={20} className="bk-socket" />
-            <text x={at + widths[i] / 2 - (s.length * 8) / 2} y={26} className="bk-socket-text">{s}</text>
-          </g>
-        );
-      })}
-    </svg>
   );
 }
 
@@ -200,21 +142,21 @@ export function Stepper({ value, min, max, onChange, label }: { value: number; m
   );
 }
 
-export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ value, onChange, label, on, off }: { value: boolean; onChange: (v: boolean) => void; label: string; on: string; off: string }) {
   return (
     <Btn silent role="switch" aria-checked={value} aria-label={label} onClick={() => { (value ? sfx.down : sfx.up)(); onChange(!value); }}>
-      {value ? "[■] ON " : "[ ] OFF"}
+      {value ? `[■] ${on}` : `[ ] ${off}`}
     </Btn>
   );
 }
 
-export function Win({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Win({ title, onClose, children, wide, closeLabel }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; closeLabel: string }) {
   return (
     <div className="veil" onPointerDown={(e) => { if (e.target === e.currentTarget) { sfx.down(); onClose(); } }}>
       <div className={cx("window", wide && "wide")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="window-bar">
           <h2>{title}</h2>
-          <Btn autoFocus aria-label="Close" onClick={onClose}><Icon name="close" /></Btn>
+          <Btn autoFocus aria-label={closeLabel} onClick={onClose}><Icon name="close" /></Btn>
         </div>
         {children}
       </div>
