@@ -26,7 +26,7 @@ type Props = {
 };
 
 // beside the book it has the full height; under it, what the book can spare
-const sideRoom = (box: HTMLElement) => {
+export const sideRoom = (box: HTMLElement) => {
   const veil = box.parentElement!;
   const beside = getComputedStyle(veil).flexDirection === "row";
   return beside ? veil.clientHeight * 0.96 : veil.clientHeight * 0.46;

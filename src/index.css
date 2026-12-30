@@ -266,6 +266,20 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
 .toc-step span { min-width: 0; text-align: left; }
 .toc-step i { flex: 1; height: var(--u); background: repeating-linear-gradient(90deg, var(--fg) 0 var(--u), transparent 0 calc(var(--u) * 4)); }
 
+/* the units book: longer headings, and contents that scroll as one page */
+.unit-book .leaf h3 small { text-wrap: balance; overflow-wrap: anywhere; }
+.unit-book .eq { padding-block: calc(var(--u) * 2) calc(var(--u) * 3); }
+.unit-book .leaf h3 span { overflow-wrap: anywhere; }
+.unit-book .leaf h3 span, .unit-book .leaf h3 small { display: block; }
+.unit-book .toc { flex: 1; max-width: calc(var(--u) * 440); padding: calc(var(--u) * 4) calc(var(--u) * 5); overflow-x: hidden; touch-action: pan-y; }
+.unit-book .toc > * { flex: none; }
+.unit-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 150)), 1fr)); column-gap: calc(var(--u) * 8); border-top: var(--u) solid var(--fg); }
+.unit-list.numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.unit-list .toc-step span { flex: 0 1 auto; overflow-wrap: anywhere; }
+.unit-list .toc-step i { min-width: calc(var(--u) * 6); }
+.unit-list .toc-step b { flex: 0 1 auto; max-width: 50%; font-weight: 400; text-align: right; overflow-wrap: anywhere; }
+.toc-step.current { background: var(--ibg); color: var(--ifg); }
+
 /* ---------- title, wardrobe and splash screens ---------- */
 .front { flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: calc(var(--u) * 8); animation: blink 90ms step-end both; }
 .front-inner { margin: auto; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 10); text-align: center; max-width: 100%; }

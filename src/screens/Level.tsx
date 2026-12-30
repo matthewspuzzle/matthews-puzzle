@@ -21,6 +21,7 @@ import Clip from "../ui/Clip";
 import PixelText from "../ui/PixelText";
 import Executor, { type Step } from "../ui/Executor";
 import Book, { WikiBook, newPage, type PageState } from "../ui/Book";
+import UnitBook, { newUnitPage } from "../ui/UnitBook";
 import Typewriter from "../ui/Typewriter";
 import Drawer, { Bitmap, DrawerView, blankSheet } from "../ui/Drawer";
 import { Art, Btn, Icon, PickedText, Window, Words, cx } from "../ui/kit";
@@ -39,17 +40,17 @@ const MATH: Record<string, Op> = { Adder: "add", Subtractor: "sub", Multiplier: 
 const icons = data.icons as Record<string, string[]>;
 
 type Loc = { at: "shelf" } | { at: "inv"; slot: number } | { at: "floor"; cell: Cell; armed: boolean; from: Loc };
-type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
-type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" } | { kind: "postman" } | { kind: "abacus" };
+type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" | "units" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
+type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" | "units" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" } | { kind: "postman" } | { kind: "abacus" };
 type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number; paper?: Extract<Item, { paper: "typed" }> };
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
 const GLOBE = ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."];
-const bookArt = (op: Op | "wiki") => {
+const bookArt = (op: Op | "wiki" | "units") => {
   const [mark, left, top] = op === "wiki" ? [GLOBE, 3, 1] : [DROP_MARKS[op], 5, 2];
   return BOOK_BODY.map((r, y) => [...r].map((c, x) => (mark[y - top]?.[x - left] === "X" ? "." : c)).join(""));
 };
-const BOOKS = [...OPS, "wiki"] as const;
+const BOOKS = [...OPS, "units", "wiki"] as const;
 const PAPER_ART = {
   typed: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X.XXXX...X.", ".X........X.", ".X.XXXXXX.X.", ".X........X.", ".X.XXXXX..X.", ".X........X.", ".X.XXX....X.", ".X........X.", ".XXXXXXXXXX."],
   drawn: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X........X.", ".X..XXXX..X.", ".X.X....X.X.", ".X.X.XX.X.X.", ".X.X....X.X.", ".X..XXXX..X.", ".X........X.", ".X........X.", ".XXXXXXXXXX."],
@@ -117,6 +118,7 @@ export default function LevelScreen(props: Props) {
     items: Object.fromEntries(BOOKS.map((op) => [op, { id: op, kind: "book", op, loc: { at: "shelf" } } as Item])) as Record<string, Item>,
     pages: { add: newPage(), sub: newPage(), mul: newPage(), div: newPage() } as Record<Op, PageState>,
     wiki: { spread: 0 },
+    units: newUnitPage(),
     typing: "",
     sketch: blankSheet(),
     abacus: blankAbacus(),
@@ -645,6 +647,17 @@ export default function LevelScreen(props: Props) {
     redraw();
   };
 
+  // the units book needs only the number to start from
+  const turnUnitsTo = () => {
+    const n = s.marked.map((i) => (s.mem[i] === null ? null : parse(s.mem[i]!))).find((v): v is bigint => v !== null && v !== undefined);
+    if (n === undefined) return deny(M("needMark"));
+    Object.assign(s.units, { stepA: n || 10000000000n, row: n ? 1n : 0n });
+    sfx.paper();
+    later(sfx.paper, 120);
+    say(M("turned"));
+    redraw();
+  };
+
   // ---------------------------------------------------------- saving
   const discard = useRef(false);
   const persist = () => {
@@ -948,6 +961,12 @@ export default function LevelScreen(props: Props) {
       <WikiBook lang={lang} state={s.wiki} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem("wiki")}>
         {recall}
       </WikiBook>
+    );
+  else if (view?.kind === "book" && view.op === "units")
+    overlay = (
+      <UnitBook lang={lang} state={s.units} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem("units")} onTurnTo={turnUnitsTo}>
+        {recall}
+      </UnitBook>
     );
   else if (view?.kind === "book") {
     const op = view.op as Op;

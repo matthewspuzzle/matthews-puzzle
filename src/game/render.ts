@@ -117,6 +117,7 @@ export const DROP_MARKS: Record<string, string[]> = {
   sub: [".....", ".....", "XXXXX", ".....", "....."],
   mul: ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"],
   div: ["..X..", ".....", "XXXXX", ".....", "..X.."],
+  units: [".X...", "XXXXX", ".....", "XXXXX", "...X."],
   wiki: [".XXX.", "X.X.X", "XXXXX", "X.X.X", ".XXX."],
   typed: ["XXXX.", ".....", "XXXXX", ".....", "XXX.."],
   drawn: [".XXX.", "X...X", "X.X.X", "X...X", ".XXX."],
