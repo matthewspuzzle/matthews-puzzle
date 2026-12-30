@@ -50,6 +50,27 @@ const A: Opts = { approx: true };
 export type Category = { id: string; name: Pair; units: Unit[] };
 const cat = (id: string, en: string, zh: string, units: Unit[]): Category => ({ id, name: [en, zh], units });
 
+const TIME: Unit[] = [
+  u("s", "second", "秒", "1", P),
+  u("shake", "shake", "瞬（shake）", "1e-8"),
+  u("min", "minute", "分鐘", "60"),
+  u("h", "hour", "小時", "3600"),
+  u("shichen", "shichen", "時辰", "7200"),
+  u("d", "day", "日", "86400"),
+  u("wk", "week", "週", "604800"),
+  u("fn", "fortnight", "兩週", "1209600"),
+  u("mo", "average Gregorian month", "平均月", "2629746"),
+  u("yr", "common year", "平年", "31536000"),
+  u("a", "Julian year", "儒略年", "31557600", P),
+  u("a (Greg)", "Gregorian year", "格里年", "31556952"),
+  u("dec", "decade", "年代（十年）", "315576000"),
+  u("c.", "century", "世紀", "3155760000"),
+];
+
+/** Matthew's Standard Time: week, day, hour, minute, second, millisecond. */
+export const MST = "mst";
+export const MST_FORMAT = ["WK", "DD", "HH", "MM", "SS", "mmm"];
+
 export const CATEGORIES: Category[] = [
   cat("prefix", "SI prefixes and counts", "詞頭與數量詞", [
     u("×1", "one", "一", "1"),
@@ -179,22 +200,9 @@ export const CATEGORIES: Category[] = [
     u("momme", "momme", "匁", "0.00375"),
     u("kan", "kan", "貫", "3.75"),
   ]),
-  cat("time", "Time", "時間", [
-    u("s", "second", "秒", "1", P),
-    u("shake", "shake", "瞬（shake）", "1e-8"),
-    u("min", "minute", "分鐘", "60"),
-    u("h", "hour", "小時", "3600"),
-    u("shichen", "shichen", "時辰", "7200"),
-    u("d", "day", "日", "86400"),
-    u("wk", "week", "週", "604800"),
-    u("fn", "fortnight", "兩週", "1209600"),
-    u("mo", "average Gregorian month", "平均月", "2629746"),
-    u("yr", "common year", "平年", "31536000"),
-    u("a", "Julian year", "儒略年", "31557600", P),
-    u("a (Greg)", "Gregorian year", "格里年", "31556952"),
-    u("dec", "decade", "年代（十年）", "315576000"),
-    u("c.", "century", "世紀", "3155760000"),
-  ]),
+  cat("time", "Time", "時間", TIME),
+  // the same units as Time, all turned into the one written form below
+  cat(MST, "Matthew's Standard Time", "馬修標準時間", TIME),
   cat("frequency", "Frequency", "頻率", [
     u("Hz", "hertz", "赫茲", "1", P),
     u("rpm", "revolution per minute", "每分鐘轉數", "1/60"),
@@ -519,6 +527,23 @@ export function convert(a: bigint, from: Variant, to: Variant): { value: string;
   const res = show(div(out, scale(to.prefix, to.unit.pow)));
   const rounded = from.unit.approx || to.unit.approx || /pi/.test(from.unit.factor) !== /pi/.test(to.unit.factor);
   return { value: res.value, exact: res.exact && !rounded };
+}
+
+/** How long each place of Matthew's Standard Time runs, in milliseconds, with its symbol and width. */
+const MST_PLACES: [bigint, string, number][] = [
+  [604800000n, "wk", 2], [86400000n, "d", 2], [3600000n, "h", 2], [60000n, "min", 2], [1000n, "s", 2], [1n, "ms", 3],
+];
+
+/** `a` of any unit of time, to the nearest millisecond. Weeks take whatever is left over. */
+export function toStandardTime(a: bigint, from: Variant): { places: [string, string][]; exact: boolean } {
+  const [n, d] = mul(mul(mul([a, ONE], scale(from.prefix, from.unit.pow)), ratio(from.unit.factor)), [1000n, 1n]);
+  let left = (n * 2n + d) / (d * 2n);
+  const places = MST_PLACES.map(([size, sym, width]): [string, string] => {
+    const count = left / size;
+    left %= size;
+    return [String(count).padStart(width, "0"), sym];
+  });
+  return { places, exact: n % d === 0n && !from.unit.approx };
 }
 
 const pow10 = (n: number) => 10n ** BigInt(n);

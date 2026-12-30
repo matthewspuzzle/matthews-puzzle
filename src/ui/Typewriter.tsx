@@ -3,7 +3,7 @@ import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
 import { Btn, Words, Window, cx, type PickFn } from "./kit";
 import { unitSpans } from "../game/unitText";
-import { bolded } from "./Units";
+import { Sym, bolded } from "./Units";
 import TypeBasket from "./scenes/TypeBasket";
 
 export const PAPER_MAX = 80;
@@ -87,7 +87,7 @@ export default function Typewriter(p: Props) {
         {KEYS.map((row) => (
           <div className="key-row" key={row}>
             {[...row].map((k) => (
-              <button type="button" tabIndex={-1} key={k} className={cx("key", down === k && "down")} onClick={() => press(k)}>{k}</button>
+              <button type="button" tabIndex={-1} key={k} className={cx("key", down === k && "down")} onClick={() => press(k)}>{k === "°" || k === "%" ? <Sym>{k}</Sym> : k}</button>
             ))}
           </div>
         ))}

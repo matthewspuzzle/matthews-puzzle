@@ -12,7 +12,7 @@ const LONGEST = Math.max(...[...ALL].map((s) => s.length));
 /** Symbols that cannot be mistaken for a word or a letter, so they need no number in front. */
 const PLAIN = new Set((
   "mm cm km µm nm mg kg µg °C °F ℃ ℉ m² m³ cm² cm³ km² km³ mm² mm³ m/s km/h m/s² mph ft ft² ft³ lb oz " +
-  "Hz kHz MHz GHz mL µL kPa MPa hPa kWh kcal kB MB GB TB KiB MiB GiB Å ppm ppb ‰"
+  "Hz kHz MHz GHz mL µL kPa MPa hPa kWh kcal kB MB GB TB KiB MiB GiB Å ppm ppb ‰ % °"
 ).split(" "));
 
 /** Symbols that are English words too: a number must lead, and no further word may follow. */
@@ -20,10 +20,14 @@ const WORDS = new Set("a in as at are ha ma e do be me an ad mo cup hand sun ken
 
 const CJK = /[\u2e80-\u9fff\uff00-\uffef]/;
 /** What may stand right before a symbol, and right after it. */
-const BEFORE = /[\s\d⁰¹²³⁴⁵⁶⁷⁸⁹(（/=→≈“"'「\u2e80-\u9fff\uff00-\uffef]/;
-const AFTER = /[\s.,;:!?)）”"'」=→/…\-\u2e80-\u9fff\uff00-\uffef]/;
-/** Written this close to a number, these are ordinals, decades or "3D". */
-const SUFFIX = /^(st|nd|rd|th|s|D)$/;
+const BEFORE = /[\s\d⁰¹²³⁴⁵⁶⁷⁸⁹(（/=+×÷→≈“"'「\u2e80-\u9fff\uff00-\uffef]/;
+const AFTER = /[\s.,;:!?)）”"'」=+×÷→/…\-\u2e80-\u9fff\uff00-\uffef]/;
+/** Written this close to a number, these are ordinals or "3D". */
+const SUFFIX = /^(st|nd|rd|th|D)$/;
+/** "90s" and "1990s" are decades; "600s" is six hundred seconds. */
+const DECADE = /(?<![\d.,])([12]\d)?\d0$/;
+/** Times run together, as in "1h30min". */
+const RUN_ON = /^(wk|d|h|min|s)$/;
 
 // single letters and the like picked up from a place where they were units,
 // so that "in" taken from "6 in" is still a unit on its own in the mind
@@ -48,7 +52,8 @@ export function unitSpans(text: string): Span[] {
     for (let n = Math.min(LONGEST, text.length - i); n > 0; n--) {
       const s = text.slice(i, i + n);
       const end = i + n;
-      if (!ALL.has(s) || (end < text.length && !AFTER.test(text[end]))) continue;
+      const runOn = RUN_ON.test(s) && /\d/.test(text[i - 1] ?? "") && /\d/.test(text[end] ?? "");
+      if (!ALL.has(s) || (end < text.length && !AFTER.test(text[end]) && !runOn)) continue;
       if (!isUnit(text, i, end, s, spans.length > 0)) continue;
       spans.push([i, end]);
       i = end - 1;
@@ -66,7 +71,7 @@ function isUnit(text: string, start: number, end: number, s: string, seen: boole
   // "500 cm in m": what a quantity is turned into
   const target = seen && /(\s(into|to|in)\s|→\s*|=\s*\?\s*|換算成\s*|換成\s*)$/.test(lead);
   if (!numbered && !target) return false;
-  if (/\d$/.test(lead) && SUFFIX.test(s)) return false;
+  if (/\d$/.test(lead) && (SUFFIX.test(s) || (s === "s" && DECADE.test(lead)))) return false;
   // Chinese measure words run straight on into what they count
   if (CJK.test(s[0]) && CJK.test(rest[0] ?? "")) return false;
   if (WORDS.has(s) && /^(\s+(?!(into|to|in)\b)\p{L}|\.m)/u.test(rest) && !/^\s+[\u2e80-\u9fff]/.test(rest)) return false;

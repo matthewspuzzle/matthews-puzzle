@@ -1,12 +1,12 @@
 // The Standard Units Book. It handles like the arithmetic books: up and down run
 // through the first number, left and right turn to another unit, and every row
 // can be picked.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bookName, translate, type Lang } from "../game/i18n";
 import { ONE, format } from "../game/num";
 import { localize } from "../game/locale";
 import { sfx } from "../game/audio";
-import { CATEGORIES, convert, plain, power, prefixed, symbol, unitName, variants, type Variant } from "../game/units";
+import { CATEGORIES, MST, MST_FORMAT, convert, toStandardTime, plain, power, prefixed, symbol, unitName, variants, type Variant } from "../game/units";
 import Fit from "./Fit";
 import Hands from "./scenes/Hands";
 import { sideRoom } from "./Book";
@@ -15,6 +15,9 @@ import { Sym, U } from "./Units";
 
 export type UnitPage = { cat: string; from: string; to: string; stepA: bigint; row: bigint };
 export const newUnitPage = (): UnitPage => ({ cat: "length", from: "m", to: "ft", stepA: ONE, row: 0n });
+
+/** "WK:DD:HH:MM:SS:mmm", free to break after any colon on a narrow page. */
+const MST_MARK = <Sym>{MST_FORMAT.map((place, i) => <Fragment key={place}>{i > 0 && <>:<wbr /></>}{place}</Fragment>)}</Sym>;
 
 type Props = {
   lang: Lang;
@@ -37,7 +40,7 @@ function open(st: UnitPage) {
   const list = variants(cat);
   const from = list.find((v) => v.key === st.from) ?? list[0];
   const at = Math.max(0, list.findIndex((v) => v.key === st.to));
-  return { cat, list, from, at };
+  return { cat, list, from, at, fromAt: list.indexOf(from) };
 }
 
 export default function UnitBook(p: Props) {
@@ -53,7 +56,9 @@ export default function UnitBook(p: Props) {
   const hold = useRef<{ t: number; n: number }>({ t: 0, n: 0 });
   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const st = p.state;
-  const { cat, list, from, at } = open(st);
+  const { cat, list, from, at, fromAt } = open(st);
+  // Matthew's Standard Time has one target, so its pages turn through the first unit instead
+  const standard = cat.id === MST;
   const pressedTwice = useDoublePress();
 
   useEffect(() => {
@@ -93,7 +98,9 @@ export default function UnitBook(p: Props) {
   const moveEntry = (d: number) => {
     const now = open(st);
     const n = now.list.length;
-    st.to = now.list[(((now.at + Math.sign(d) * 2) % n) + n) % n].key;
+    const step = (i: number) => now.list[(((i + Math.sign(d) * 2) % n) + n) % n].key;
+    if (now.cat.id === MST) st.from = step(now.fromAt);
+    else st.to = step(now.at);
     sfx.paper();
     redraw();
   };
@@ -144,7 +151,12 @@ export default function UnitBook(p: Props) {
 
   // ---------------------------------------------------------- contents
   const choose = (v: Variant, catId: string) => {
-    if (toc!.tab === "to") {
+    if (catId === MST) {
+      // nothing more to choose: there is only the one written form to turn into
+      st.cat = catId;
+      st.from = v.key;
+      show(null);
+    } else if (toc!.tab === "to") {
       st.to = v.key;
       show(null);
     } else {
@@ -190,7 +202,9 @@ export default function UnitBook(p: Props) {
           <span className="wrap"><U text={unit ? `${shown!.name[zh]} · ${localize(unitName(plain(unit), p.lang))}` : shown ? shown.name[zh] : t("unitKinds")} /></span>
         </div>
         <div className="unit-list">
-          {!shown
+          {tab === "to" && standard
+            ? line(MST, cat.name[zh], MST_MARK, () => show(null), true)
+            : !shown
             ? CATEGORIES.map((c) => line(c.id, c.name[zh], String(variants(c).length), () => show({ tab, cat: c.id, unit: null }), c.id === st.cat))
             : unit
               ? [plain(unit), ...prefixed(unit)].map((v) => entry(v))
@@ -237,6 +251,42 @@ export default function UnitBook(p: Props) {
   );
 
   // ---------------------------------------------------------- pages
+  /** As with words: one press takes the numbers alone, two quick ones take their units too. */
+  const row = (n: number, source: Variant, id: string, bare: string | null, whole: string, result: ReactNode) => {
+    const order = p.picked.indexOf(id);
+    return (
+      <button type="button" key={n} className={cx("eq", order >= 0 && "picked")} aria-pressed={order >= 0} disabled={bare === null} onClick={() => {
+        if (bare === null) return;
+        if (pressedTwice(id)) p.onPick(id, whole, true);
+        else p.onPick(id, bare);
+      }}>
+        <span>{localize(format((st.row + BigInt(n)) * st.stepA))} <Sym>{localize(symbol(source, p.lang))}</Sym></span>
+        <span>{result}</span>
+        {order >= 0 && p.picked.length > 1 && <b className="order">{order + 1}</b>}
+      </button>
+    );
+  };
+
+  const standardLeaf = (source: Variant) => (
+    <div className="leaf" key={source.key}>
+      <h3>
+        <span><Sym>{localize(symbol(source, p.lang))}</Sym> → {MST_MARK}</span>
+        <small><U text={localize(unitName(source, p.lang))} /> → {cat.name[zh]}</small>
+      </h3>
+      {Array.from({ length: rows }, (_, n) => {
+        const a = (st.row + BigInt(n)) * st.stepA;
+        const r = toStandardTime(a, source);
+        return row(n, source, `units:${MST}:${source.key}:${a}`, r.places.map(([v]) => v).join(":"), r.places.map((v) => v.join(" ")).join(" "), (
+          <>
+            {r.exact ? "=" : "≈"}
+            {/* a narrow page breaks between places, never between a number and its unit */}
+            {r.places.map(([v, sym]) => <Fragment key={sym}> <span className="nowrap">{localize(v)} <Sym>{sym}</Sym></span></Fragment>)}
+          </>
+        ));
+      })}
+    </div>
+  );
+
   const leaf = (to: Variant) => (
     <div className="leaf" key={to.key}>
       <h3>
@@ -246,20 +296,8 @@ export default function UnitBook(p: Props) {
       {Array.from({ length: rows }, (_, n) => {
         const a = (st.row + BigInt(n)) * st.stepA;
         const r = convert(a, from, to);
-        const id = `units:${st.cat}:${from.key}:${to.key}:${a}`;
-        const order = p.picked.indexOf(id);
-        return (
-          <button type="button" key={n} className={cx("eq", order >= 0 && "picked")} aria-pressed={order >= 0} disabled={!r} onClick={() => {
-            if (!r) return;
-            // as with words: one press takes the number alone, two quick ones take its unit too
-            if (pressedTwice(id)) p.onPick(id, `${r.value} ${symbol(to, p.lang)}`, true);
-            else p.onPick(id, r.value);
-          }}>
-            <span>{localize(format(a))} <Sym>{localize(symbol(from, p.lang))}</Sym></span>
-            <span>{r ? <>{r.exact ? "=" : "≈"} {localize(r.value)} <Sym>{localize(symbol(to, p.lang))}</Sym></> : `= ${t("undefined")}`}</span>
-            {order >= 0 && p.picked.length > 1 && <b className="order">{order + 1}</b>}
-          </button>
-        );
+        return row(n, from, `units:${st.cat}:${from.key}:${to.key}:${a}`, r ? r.value : null, r ? `${r.value} ${symbol(to, p.lang)}` : "",
+          r ? <>{r.exact ? "=" : "≈"} {localize(r.value)} <Sym>{localize(symbol(to, p.lang))}</Sym></> : `= ${t("undefined")}`);
       })}
     </div>
   );
@@ -310,9 +348,9 @@ export default function UnitBook(p: Props) {
             </div>
           ) : (
             <>
-              {leaf(list[at])}
+              {standard ? standardLeaf(from) : leaf(list[at])}
               <i className="spine" aria-hidden />
-              {leaf(list[(at + 1) % list.length])}
+              {standard ? standardLeaf(list[(fromAt + 1) % list.length]) : leaf(list[(at + 1) % list.length])}
             </>
           )}
         </div>

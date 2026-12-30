@@ -126,7 +126,7 @@ const Bm = [
     ["min", "time", "60", "min minute 分鐘"],
     ["h", "time", "3600", "h hr hour 小時"],
     ["d", "time", "86400", "d day 天"],
-    ["weeks", "time", "604800", "wk week 週"],
+    ["wk", "time", "604800", "wk week 週"],
     ["mL", "vol", "0.001", "ml milliliter millilitre 毫升"],
     ["L", "vol", "1", "l liter litre 公升 升"],
     ["°C", "temp", "c", "c °c ℃ celsius 攝氏"],
