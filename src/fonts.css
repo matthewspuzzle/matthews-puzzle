@@ -7,5 +7,7 @@
 
 /* − ≈ and the no-break space, which Fusion Pixel 12px lacks: drawn on its own pixel grid. */
 @font-face{font-family:"Fusion Pixel 12px Proportional TC";font-style:normal;font-display:swap;font-weight:400;src:url(./assets/fonts/extra-signs.woff2)format("woff2");unicode-range:U+A0,U+2212,U+2248}
+/* Bold, for unit symbols: Fusion Pixel has none, so it is derived from the regular pixels (scripts/make-bold-font.py). OFL 1.1 */
+@font-face{font-family:"Puzzle Pixel Bold";font-style:normal;font-display:swap;font-weight:700;src:url(./assets/fonts/pixel-bold.woff2)format("woff2")}
 /* Alagard by Hewett Tsoi (16px bitmap), free to use with credit: https://www.dafont.com/alagard.font */
 @font-face{font-family:"Alagard";font-style:normal;font-display:swap;font-weight:400;src:url(./assets/fonts/alagard.woff2)format("woff2")}

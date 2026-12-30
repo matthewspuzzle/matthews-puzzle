@@ -3,6 +3,8 @@
 // under it stays readable on either colour. The native caret is hidden in CSS.
 import { useEffect, useRef } from "react";
 import { unit } from "./drag";
+import { unitSpans } from "../game/unitText";
+import { unitNodes } from "./Units";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 const TEXT_TYPES = ["text", "search", "email", "url", "tel", "password", ""];
@@ -47,8 +49,9 @@ export default function Caret() {
         mirror.style.whiteSpace = multi ? "pre-wrap" : "pre";
         if (!multi) mirror.style.textAlign = "left";
         const after = document.createElement("span");
-        after.textContent = value.slice(end) || "\u200b";
-        mirror.replaceChildren(document.createTextNode(value.slice(0, end)), after);
+        const spans = el.dataset.units ? unitSpans(value) : [];
+        after.replaceChildren(...(end < value.length ? unitNodes(value, spans, end) : ["\u200b"]));
+        mirror.replaceChildren(...unitNodes(value, spans, 0, end), after);
         const at = after.getClientRects()[0];
         const box = mirror.getBoundingClientRect();
         const lh = parseFloat(style.lineHeight) || at.height;

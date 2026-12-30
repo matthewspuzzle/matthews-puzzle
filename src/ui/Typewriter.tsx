@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
 import { Btn, Words, Window, cx, type PickFn } from "./kit";
+import { unitSpans } from "../game/unitText";
+import { bolded } from "./Units";
 import TypeBasket from "./scenes/TypeBasket";
 
 export const PAPER_MAX = 80;
@@ -26,6 +28,8 @@ export default function Typewriter(p: Props) {
   const [down, setDown] = useState("");
   const timer = useRef(0);
   const caps = useRef(false);
+  const shown = useRef<HTMLDivElement>(null);
+  const spans = unitSpans(p.text);
 
   useEffect(() => {
     if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
@@ -38,7 +42,8 @@ export default function Typewriter(p: Props) {
     if (!el) return;
     const fit = () => {
       el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
+      // bold is a little wider, and may need a line more
+      el.style.height = `${Math.max(el.scrollHeight, shown.current?.scrollHeight ?? 0)}px`;
     };
     fit();
     window.addEventListener("resize", fit);
@@ -106,21 +111,25 @@ export default function Typewriter(p: Props) {
                 <Words typed text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
               ) : (
                 <>
-                  <textarea
-                    ref={input}
-                    value={p.text}
-                    rows={2}
-                    maxLength={PAPER_MAX}
-                    placeholder={t("typePlaceholder")}
-                    aria-label={t("typewriter")}
-                    spellCheck={false}
-                    autoComplete="off"
-                    onChange={(e) => change(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
-                      if (e.key === "Escape") p.onClose();
-                    }}
-                  />
+                  <div className="type-field">
+                    <textarea
+                      ref={input}
+                      value={p.text}
+                      rows={2}
+                      maxLength={PAPER_MAX}
+                      placeholder={t("typePlaceholder")}
+                      aria-label={t("typewriter")}
+                      data-units={spans.length > 0 || undefined}
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(e) => change(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
+                        if (e.key === "Escape") p.onClose();
+                      }}
+                    />
+                    {spans.length > 0 && <div ref={shown} className="type-shown" aria-hidden>{bolded(p.text, spans)}</div>}
+                  </div>
                   <span className="count">{p.text.length}/{PAPER_MAX}</span>
                 </>
               )}

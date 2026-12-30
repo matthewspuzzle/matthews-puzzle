@@ -2,6 +2,7 @@
 // in and every panel has measured itself against this screen. It comes back
 // whenever the screen changes size, so an old layout is never on show.
 const FUSION = '12px "Fusion Pixel 12px Proportional TC"';
+const BOLD = '700 12px "Puzzle Pixel Bold"';
 /** How long the screen has to hold still before the bar lifts. */
 const QUIET = 300;
 /** Something that never stops moving must not hold the game back. */
@@ -109,12 +110,12 @@ export async function boot(start: () => void) {
   progress(1);
   await frame();
   let loaded = 1;
-  const fonts = [[FUSION, "Aa0"], [FUSION, "中文謎題"], [FUSION, "\u2212\u2248"], ['16px "Alagard"', "Aa0"]];
+  const fonts = [[FUSION, "Aa0"], [FUSION, "中文謎題"], [FUSION, "\u2212\u2248"], ['16px "Alagard"', "Aa0"], [BOLD, "km0"]];
   const all = Promise.all(fonts.map(([font, sample]) => document.fonts.load(font, sample).catch(() => []).then(() => progress(++loaded))));
   // a font that never arrives must not hold the game back for good
   await Promise.race([all, sleep(8000)]);
   start();
   settling = false;
   changed = performance.now();
-  await settle(5);
+  await settle(Math.max(5, loaded));
 }

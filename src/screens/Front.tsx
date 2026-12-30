@@ -1,4 +1,5 @@
 // Title, character customisation and level splash screens.
+import { Sym } from "../ui/Units";
 import { useEffect, useState } from "react";
 import { SPLASH, nextSplash } from "../game/splash";
 import { SKY_NAME, type Weather } from "../game/weather";
@@ -93,7 +94,7 @@ export function Title(p: TitleProps) {
       </div>
       {p.weather && (
         <p className="sky-caption">
-          {p.where}{p.lang === "zh" ? "：" : ": "}{SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]}{p.lang === "zh" ? "，" : ", "}{localize(String(p.weather.temp))}°C
+          {p.where}{p.lang === "zh" ? "：" : ": "}{SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]}{p.lang === "zh" ? "，" : ", "}{localize(String(p.weather.temp))}<Sym>°C</Sym>
         </p>
       )}
     </div>

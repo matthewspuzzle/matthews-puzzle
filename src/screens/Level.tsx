@@ -25,6 +25,7 @@ import UnitBook, { newUnitPage } from "../ui/UnitBook";
 import Typewriter from "../ui/Typewriter";
 import Drawer, { Bitmap, DrawerView, blankSheet } from "../ui/Drawer";
 import { Art, Btn, Icon, PickedText, Window, Words, cx } from "../ui/kit";
+import { U } from "../ui/Units";
 import Abacus, { ABACUS_ART, blankAbacus } from "../ui/Abacus";
 import Postman, { type Letter } from "../ui/Postman";
 import { fromModel, fromNotes } from "../game/postman";
@@ -896,7 +897,7 @@ export default function LevelScreen(props: Props) {
 
   const ticker = (
     <p className="ticker" aria-live="polite">
-      {s.ticker ? `${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${localize(s.ticker.msg(lang))}` : "_"}
+      {s.ticker ? <U text={`${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${localize(s.ticker.msg(lang))}`} quoting={s.mem.flatMap((m) => (m === null ? [] : [localize(m)]))} /> : "_"}
     </p>
   );
   // `clip` cuts long entries to one line, as shown in the level view
@@ -911,7 +912,7 @@ export default function LevelScreen(props: Props) {
           const length = v === null ? 0 : [...v].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0);
           return (
             <button type="button" key={i} data-size={clip ? undefined : length > 22 ? "full" : length > 6 ? "wide" : undefined} className={cx("slot", v !== null && "full", order >= 0 && "marked")} title={v ?? undefined} aria-pressed={order >= 0} aria-label={`${t("slot")} ${i + 1} ${v ?? t("empty")}`} onClick={() => toggleMark(i)}>
-              {v !== null && clip ? <Clip text={v} /> : <span>{v ?? "-"}</span>}
+              {v !== null && clip ? <Clip text={v} /> : <span><U text={v ?? "-"} /></span>}
               {order >= 0 && <b>{order + 1}</b>}
             </button>
           );
@@ -924,7 +925,7 @@ export default function LevelScreen(props: Props) {
       {ticker}
       {memory(false)}
       <div className="row center">
-        <span className="pick-now">{s.picks.length ? t("picked", localize(joinWords(s.picks.map((w) => w.text)))) : ""}</span>
+        <span className="pick-now">{s.picks.length ? <U text={t("picked", localize(joinWords(s.picks.map((w) => w.text))))} quoting={[localize(joinWords(s.picks.map((w) => w.text)))]} /> : ""}</span>
         <Btn silent disabled={!s.picks.length || !!s.busy} onClick={() => use("Rememberer")}>
           <Art rows={icons.Rememberer} />
           {t("remember")}
@@ -1040,7 +1041,7 @@ export default function LevelScreen(props: Props) {
               (typedPapers.length ? (
                 typedPapers.map((p) => (
                   <div className="card row" key={p.id}>
-                    <span className="wrap">“{p.text.slice(0, 50)}”</span>
+                    <span className="wrap"><U text={`“${p.text.slice(0, 50)}”`} /></span>
                     <Btn silent onClick={() => sendPigeon(p.id)}>{t("sendThis")}</Btn>
                   </div>
                 ))
@@ -1049,7 +1050,7 @@ export default function LevelScreen(props: Props) {
               ))}
             {s.pigeons.map((p) => (
               <article className="card" key={p.id}>
-                <p className="letter-q">{p.q}</p>
+                <p className="letter-q"><U text={p.q} /></p>
                 {p.home ? <Words keepYears text={p.a} id={`pigeon${p.id}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
               </article>
             ))}
@@ -1155,7 +1156,7 @@ export default function LevelScreen(props: Props) {
       {s.toast && (
         <button type="button" className="toast" role="status" onClick={openPigeon}>
           <Icon name="pigeon" />
-          <span>{s.toast.msg(lang)}</span>
+          <span><U text={s.toast.msg(lang)} /></span>
         </button>
       )}
       {s.phase === "play" && <PickedText.Provider value={Object.fromEntries(s.picks.map((w) => [w.id, w.text]))}>{overlay}</PickedText.Provider>}

@@ -662,3 +662,11 @@ input, textarea { caret-color: transparent !important; }
 
 /* a slot grows to hold its whole number: separators never push a digit onto a second line */
 .recall .slot { flex: 0 0 auto; min-width: calc(100% / var(--cols) - var(--u) * 3); max-width: 100%; }
+
+/* ---------- unit symbols: bold, on the same pixel grid and line height as everything else ---------- */
+.unit { font-family: "Puzzle Pixel Bold", "Fusion Pixel 12px Proportional TC", monospace; font-weight: 700; }
+/* a text box cannot embolden part of its own text: a copy over it does the showing */
+.type-field { position: relative; width: 100%; }
+.type-field textarea { display: block; }
+.type-field textarea[data-units], .type-field textarea[data-units]::selection { color: transparent; }
+.type-shown { position: absolute; inset: 0; overflow: hidden; pointer-events: none; padding: 0 calc(var(--u) * 5) 0 0; text-align: left; white-space: pre-wrap; overflow-wrap: break-word; }

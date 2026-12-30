@@ -10,7 +10,8 @@ import { CATEGORIES, convert, plain, power, prefixed, symbol, unitName, variants
 import Fit from "./Fit";
 import Hands from "./scenes/Hands";
 import { sideRoom } from "./Book";
-import { Btn, Icon, cx, type PickFn } from "./kit";
+import { Btn, Icon, cx, useDoublePress, type PickFn } from "./kit";
+import { Sym, U } from "./Units";
 
 export type UnitPage = { cat: string; from: string; to: string; stepA: bigint; row: bigint };
 export const newUnitPage = (): UnitPage => ({ cat: "length", from: "m", to: "ft", stepA: ONE, row: 0n });
@@ -53,6 +54,7 @@ export default function UnitBook(p: Props) {
   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const st = p.state;
   const { cat, list, from, at } = open(st);
+  const pressedTwice = useDoublePress();
 
   useEffect(() => {
     const el = pages.current!;
@@ -157,10 +159,10 @@ export default function UnitBook(p: Props) {
     redraw();
   };
 
-  const line = (key: string, label: string, mark: string, onClick: () => void, current: boolean, more?: () => void) => (
+  const line = (key: string, label: string, mark: ReactNode, onClick: () => void, current: boolean, more?: () => void) => (
     <div className="toc-row" key={key}>
       <button type="button" className={cx("toc-step", current && "current")} aria-current={current || undefined} onClick={onClick}>
-        <span>{label}</span>
+        <span><U text={label} /></span>
         <i />
         {mark && <b>{mark}</b>}
       </button>
@@ -178,14 +180,14 @@ export default function UnitBook(p: Props) {
     const unit = shown?.units.find((u) => u.id === toc!.unit);
     const chosen = shown?.id === st.cat ? (tab === "from" ? from.key : list[at].key) : "";
     const entry = (v: Variant, more?: () => void) =>
-      line(v.key, localize(unitName(v, p.lang)), v.prefix && unit ? `${symbol(v, p.lang)} ${power(v)}` : symbol(v, p.lang), () => choose(v, shown!.id), v.key === chosen, more);
+      line(v.key, localize(unitName(v, p.lang)), <><Sym>{symbol(v, p.lang)}</Sym>{v.prefix && unit ? ` ${power(v)}` : ""}</>, () => choose(v, shown!.id), v.key === chosen, more);
     return (
       <>
         <div className="row start">
           {(unit || (shown && tab === "from")) && (
             <Btn silent onClick={() => show({ tab, cat: unit ? shown!.id : null, unit: null })}>{t("back")}</Btn>
           )}
-          <span className="wrap">{unit ? `${shown!.name[zh]} · ${localize(unitName(plain(unit), p.lang))}` : shown ? shown.name[zh] : t("unitKinds")}</span>
+          <span className="wrap"><U text={unit ? `${shown!.name[zh]} · ${localize(unitName(plain(unit), p.lang))}` : shown ? shown.name[zh] : t("unitKinds")} /></span>
         </div>
         <div className="unit-list">
           {!shown
@@ -238,8 +240,8 @@ export default function UnitBook(p: Props) {
   const leaf = (to: Variant) => (
     <div className="leaf" key={to.key}>
       <h3>
-        <span>{localize(symbol(from, p.lang))} → {localize(symbol(to, p.lang))}</span>
-        <small>{localize(unitName(from, p.lang))} → {localize(unitName(to, p.lang))}</small>
+        <span><Sym>{localize(symbol(from, p.lang))}</Sym> → <Sym>{localize(symbol(to, p.lang))}</Sym></span>
+        <small><U text={localize(unitName(from, p.lang))} /> → <U text={localize(unitName(to, p.lang))} /></small>
       </h3>
       {Array.from({ length: rows }, (_, n) => {
         const a = (st.row + BigInt(n)) * st.stepA;
@@ -247,9 +249,14 @@ export default function UnitBook(p: Props) {
         const id = `units:${st.cat}:${from.key}:${to.key}:${a}`;
         const order = p.picked.indexOf(id);
         return (
-          <button type="button" key={n} className={cx("eq", order >= 0 && "picked")} aria-pressed={order >= 0} disabled={!r} onClick={() => r && p.onPick(id, r.value)}>
-            <span>{localize(format(a))} {localize(symbol(from, p.lang))}</span>
-            <span>{r ? `${r.exact ? "=" : "≈"} ${localize(r.value)} ${localize(symbol(to, p.lang))}` : `= ${t("undefined")}`}</span>
+          <button type="button" key={n} className={cx("eq", order >= 0 && "picked")} aria-pressed={order >= 0} disabled={!r} onClick={() => {
+            if (!r) return;
+            // as with words: one press takes the number alone, two quick ones take its unit too
+            if (pressedTwice(id)) p.onPick(id, `${r.value} ${symbol(to, p.lang)}`, true);
+            else p.onPick(id, r.value);
+          }}>
+            <span>{localize(format(a))} <Sym>{localize(symbol(from, p.lang))}</Sym></span>
+            <span>{r ? <>{r.exact ? "=" : "≈"} {localize(r.value)} <Sym>{localize(symbol(to, p.lang))}</Sym></> : `= ${t("undefined")}`}</span>
             {order >= 0 && p.picked.length > 1 && <b className="order">{order + 1}</b>}
           </button>
         );

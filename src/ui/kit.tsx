@@ -4,6 +4,8 @@ import data from "../game/original.json";
 import { sfx } from "../game/audio";
 import { split, tokenize } from "../game/words";
 import { canonical, localize } from "../game/locale";
+import { notePick, unitSpans } from "../game/unitText";
+import { bolded } from "./Units";
 import type { Dir } from "../game/render";
 import { enlarge, fromRows, shade, toPath } from "../pixel/epx";
 import { character } from "../pixel/sprites";
@@ -73,21 +75,43 @@ export const PickedText = createContext<Record<string, string>>({});
 /** Two presses closer together than this count as one double press. */
 const DOUBLE_MS = 350;
 
+/** Tells a double press from a single one, by what was pressed. */
+export function useDoublePress() {
+  const last = useRef({ key: "", at: 0 });
+  return (key: string) => {
+    const now = performance.now();
+    const twice = last.current.key === key && now - last.current.at < DOUBLE_MS;
+    last.current = twice ? { key: "", at: 0 } : { key, at: now };
+    return twice;
+  };
+}
+
 export type PickFn = (id: string, value: string, whole?: boolean) => void;
 
 /** Text whose words can be picked, one or several. Numbers show the picking order. */
 export function Words({ text, id, picked, onPick, prose, typed, keepYears }: { text: string; id: string; picked: string[]; onPick: PickFn; prose?: boolean; /** The player's own typing: shown as written. */ typed?: boolean; keepYears?: boolean }) {
   const values = useContext(PickedText);
-  const last = useRef({ key: "", at: 0 });
+  const pressedTwice = useDoublePress();
+  const tokens = tokenize(text);
+  // units are told by their neighbours, so the line is read as a whole
+  const lines = tokens.map((t) => (typed ? t.value : localize(t.value, keepYears)));
+  const line = lines.join(" ");
+  const spans = unitSpans(line);
+  let next = 0;
   return (
     <div className={cx("words", prose && "prose")}>
-      {tokenize(text).map((t, i) => {
+      {tokens.map((t, i) => {
+        const start = next;
+        next += lines[i].length + 1;
         const key = `${id}:${i}`;
         const at = picked.indexOf(key);
         // picked values are canonical; what is shown follows the local convention
         const value = typed ? canonical(t.value) : t.value;
         const part = split(value);
-        const shown = split(typed ? t.value : localize(t.value, keepYears));
+        const shown = split(lines[i]);
+        const core = start + shown.before.length;
+        const tail = core + shown.word.length;
+        const isUnit = spans.some(([a, b]) => a < tail && b > core);
         const wordOnly = at >= 0 && values[key] !== value;
         return (
           <button
@@ -96,17 +120,16 @@ export function Words({ text, id, picked, onPick, prose, typed, keepYears }: { t
             className={cx("word", at >= 0 && "picked", wordOnly && "part")}
             aria-pressed={at >= 0}
             onClick={() => {
-              const now = performance.now();
-              const twice = last.current.key === key && now - last.current.at < DOUBLE_MS;
-              last.current = twice ? { key: "", at: 0 } : { key, at: now };
+              const twice = pressedTwice(key);
               sfx.click();
+              notePick(part.word, isUnit);
               if (twice) onPick(key, value, true);
               else onPick(key, part.word);
             }}
           >
-            {shown.before}
-            <span className="core">{shown.word}</span>
-            {shown.after}
+            {bolded(line, spans, start, core)}
+            <span className="core">{bolded(line, spans, core, tail)}</span>
+            {bolded(line, spans, tail, start + lines[i].length)}
             {at >= 0 && picked.length > 1 && <b className="order">{at + 1}</b>}
           </button>
         );

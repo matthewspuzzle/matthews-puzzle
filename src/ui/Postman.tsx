@@ -3,6 +3,7 @@ import { translate, type Lang, type Pair } from "../game/i18n";
 import type { Look } from "../game/cosmetics";
 import PostmanScene from "./scenes/PostmanScene";
 import { Btn, Window, Words, type PickFn } from "./kit";
+import { U } from "./Units";
 
 /** A sheet handed to the Postman, and his reply once written. */
 export type Letter = { id: number; q: string; a: Pair | null };
@@ -25,7 +26,7 @@ export default function Postman(p: Props) {
   const [latest, ...older] = [...p.letters].reverse();
   const letter = (l: Letter) => (
     <>
-      <p className="letter-q">{l.q}</p>
+      <p className="letter-q"><U text={l.q} /></p>
       {l.a ? (
         <Words text={l.a[p.lang === "zh" ? 1 : 0]} id={`post${l.id}-${p.lang}`} picked={p.picked} onPick={p.onPick} />
       ) : (
@@ -57,7 +58,7 @@ export default function Postman(p: Props) {
           {p.papers.length ? (
             p.papers.map((paper) => (
               <div className="card row sheet" key={paper.id}>
-                <span className="wrap">“{paper.text}”</span>
+                <span className="wrap"><U text={`“${paper.text}”`} /></span>
                 <Btn silent disabled={busy} onClick={() => p.onHand(paper.id)}>{t("handIn")}</Btn>
               </div>
             ))
