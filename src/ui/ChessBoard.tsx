@@ -1,4 +1,4 @@
-// The chess board in the corner. Play the POSTman, or both sides yourself.
+// The chess board in the corner. Play Ms. Lang, or both sides yourself.
 import { useEffect, useState } from "react";
 import { bestMove, inCheck, legal, newChess, play, type Chess } from "../game/chess";
 import type { Lang } from "../game/i18n";
@@ -50,7 +50,7 @@ export default function ChessBoard(p: Props) {
 
   const status = !moves.length
     ? check ? (game.white ? tr("Checkmate. Black wins.", "將死。黑方勝。") : tr("Checkmate. White wins.", "將死。白方勝。")) : tr("Stalemate.", "逼和。")
-    : thinking ? tr("The POSTman is thinking...", "郵差正在思考……")
+    : thinking ? tr("Ms. Lang is thinking...", "郎女士正在思考……")
     : `${game.white ? tr("White to move.", "白方走棋。") : tr("Black to move.", "黑方走棋。")}${check ? ` ${tr("Check!", "將軍！")}` : ""}`;
 
   return (
@@ -72,7 +72,7 @@ export default function ChessBoard(p: Props) {
             ))}
           </div>
           <div className="row center">
-            {!p.solo && <Btn on={!both} onClick={() => setBoth(false)}>{tr("VS POSTMAN", "對弈郵差")}</Btn>}
+            {!p.solo && <Btn on={!both} onClick={() => setBoth(false)}>{tr("VS MS. LANG", "對弈郎女士")}</Btn>}
             <Btn on={both} onClick={() => setBoth(true)}>{tr("BOTH SIDES", "雙手互弈")}</Btn>
             <Btn onClick={() => { setFrom(null); p.onChange(newChess()); }}>{tr("NEW BOARD", "重新擺棋")}</Btn>
           </div>

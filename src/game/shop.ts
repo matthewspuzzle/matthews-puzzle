@@ -1,7 +1,7 @@
 // The Lender's books: who is in the queue, what is in the till, and how the day
 // ends. Pure rules; the screen calls these and redraws.
 import type { Pair } from "./i18n";
-import { WARDROBE, type Look, type Slot } from "./cosmetics";
+import { WARDROBE, type Look } from "./cosmetics";
 import { complete, offline } from "./ai";
 import { newPage, type PageState } from "../ui/Book";
 import { newUnitPage } from "../ui/UnitBook";
@@ -11,7 +11,7 @@ import { blankAbacus } from "../ui/Abacus";
 import type { Op } from "./num";
 import { FESTIVAL_NAME, RIVALS, WORKERS, festivalsNow, gregorian, place, type WorkerId } from "./nadir";
 import { any, int, everydayQuestion, examQuestion, factQuestion, festiveQuestion, greyQuestion, mapQuestion, mysteryQuestion, sillyQuestion, type Question } from "./questions";
-import { POSTMAN_PREAMBLE } from "./postman";
+import { newStaff, opine, push, writes, PERSONAS, REMARKS, type BookId, type Call, type Emergency, type Persona, type StaffId, type Talk } from "./people";
 import { judge } from "./judge";
 import type { Flight } from "./pigeon";
 
@@ -28,15 +28,21 @@ export type Customer = {
   name: Pair;
   look: Look;
   kind: "regular" | "student" | "festive" | "silly" | "mystery" | "grey" | "postman" | "ai";
+  persona: Persona;
+  /** How they reach you: in person, with a slip of paper, or by telephone (to the store or to a lender). */
+  channel: "walkin" | "paper" | "phone" | StaffId;
+  /** Their telephone has rung, or their slip has been handed in. */
+  rang?: boolean;
+  /** They have already asked a second question. */
+  again?: boolean;
   preamble: Pair;
   q: Question;
   arrive: number;
   leave: number;
 };
 export type Sheet = { id: number } & ({ text: string; pixels?: undefined } | { pixels: boolean[]; text?: undefined });
-export type Letter = { id: number; q: string; a: Pair | null };
 export type Pigeon = { id: number; q: string; a: Pair | null; flight: Flight; seen: boolean; source: Question | null };
-export type Outcome = { good: boolean; line: Pair; earned: number };
+export type Outcome = { good: boolean; line: Pair; earned: number; id?: number };
 
 export function newShop(mode: Mode) {
   const s = {
@@ -63,7 +69,21 @@ export function newShop(mode: Mode) {
     typing: "",
     sketch: blankSheet(),
     abacus: blankAbacus(),
-    letters: [] as Letter[],
+    staff: newStaff(),
+    talks: {} as Record<string, Talk>,
+    call: null as Call | null,
+    emergency: null as Emergency | null,
+    /** Seconds the shop has been open today, and when trouble is due. */
+    ticks: 0,
+    troubleAt: 0,
+    oddDay: 0,
+    warned: false,
+    /** The POSTman will not see you before this game minute. */
+    barred: 0,
+    /** Someone by the bench, reading what you wrote. */
+    reader: null as null | { id: number; look: Look; left: number; line: Pair },
+    /** What the player has open; kept here so the lenders know which book is taken. */
+    view: null as null | { kind: string; op?: BookId | string; id?: number | string },
     pigeons: [] as Pigeon[],
     pages: { add: newPage(), sub: newPage(), mul: newPage(), div: newPage() } as Record<Op, PageState>,
     wiki: { spread: 0 },
@@ -98,8 +118,13 @@ const CRAM: Pair[] = [
   ["Teacher says this WILL come out in the paper.", "老師說這題一定會考。"],
 ];
 
-const roll = (slot: Slot) => any(WARDROBE[slot]).id;
-export const randomLook = (): Look => ({ hat: roll("hat"), scarf: roll("scarf"), face: roll("face"), cape: roll("cape") });
+// what one might really see on a Nadir street; the costume box stays in your own wardrobe
+export const randomLook = (): Look => ({
+  hat: any(["none", "none", "none", "cap", "beanie", "bow"]),
+  scarf: any(["none", "none", "plain", "stripe", "long"]),
+  face: any(["none", "none", "none", "specs", "stache"]),
+  cape: any(["none", "none", "none", "pack"]),
+});
 
 /** Early or late on the player's own clock: exam season at the night window. */
 export const oddHour = () => { const h = new Date().getHours(); return h >= 21 || h < 8; };
@@ -135,7 +160,7 @@ export async function inviteStranger(signal: AbortSignal) {
 }
 
 function customer(s: Shop, kind: Customer["kind"], q: Question, name = any(NAMES), preamble = any(HELLOS)): Customer {
-  return { id: s.nextId++, kind, q, name, preamble, look: randomLook(), arrive: 0, leave: 0 };
+  return { id: s.nextId++, kind, q, name, preamble, look: randomLook(), arrive: 0, leave: 0, persona: any(PERSONAS), channel: "walkin" };
 }
 
 export function startDay(s: Shop) {
@@ -145,7 +170,16 @@ export function startDay(s: Shop) {
   s.asked = [];
   s.outcome = null;
   s.strikes = 0;
-  s.letters = [];
+  s.staff = newStaff();
+  s.talks = {};
+  s.call = null;
+  s.emergency = null;
+  s.reader = null;
+  s.ticks = 0;
+  s.warned = false;
+  s.barred = 0;
+  // trouble does not visit on the first day
+  s.troubleAt = s.day > 1 && Math.random() < 0.45 ? int(40, 150) : 0;
   s.pigeons = [];
   s.sheets = [];
 
@@ -176,8 +210,8 @@ export function startDay(s: Shop) {
   }
   while (list.length < count - 2) list.push(customer(s, "regular", everydayQuestion()));
 
-  // one of his own from the Postman, and something that does not add up
-  list.splice(int(1, list.length), 0, customer(s, "postman", Math.random() < 0.5 ? factQuestion() : everydayQuestion(), ["POSTman", "郵差"], POSTMAN_PREAMBLE));
+  // one more from the street, and something that does not add up
+  list.splice(int(1, list.length), 0, customer(s, "regular", Math.random() < 0.5 ? factQuestion() : everydayQuestion()));
   const someone = list[0].name;
   const strange = s.day === 1 || Math.random() < 0.5
     ? customer(s, "grey", greyQuestion(someone), ["The man in the grey coat", "穿灰大衣的男人"], ["...", "……"])
@@ -192,11 +226,23 @@ export function startDay(s: Shop) {
     c.arrive = OPEN + (i < 2 ? 0 : i * step + int(-15, 15));
     c.leave = c.arrive + patience;
   });
+  // not everyone walks in: some leave a slip, some telephone
+  const others = list.filter((c, i) => i > 1 && c.kind !== "grey" && c.kind !== "mystery" && !c.q.draw);
+  const ways: Customer["channel"][] = ["phone", any(["jimmy", "lang"] as const), "paper"];
+  others.forEach((c, i) => (c.channel = ways[i] ?? any<Customer["channel"]>(["walkin", "walkin", "paper", "phone", "jimmy", "lang"])));
+  list.forEach((c) => {
+    if (c.kind === "regular" && s.day > 0 && Math.random() < 0.45) {
+      const [en, zh] = any(REMARKS[c.persona]);
+      if (c.name[0] !== "Mrs. Lin") c.preamble = [`${c.preamble[0]} ${en}`, `${c.preamble[1]}${zh}`];
+    }
+  });
   s.queue = list;
 }
 
 /** Those inside the shop now; the first is at the counter and will wait. */
 export const present = (s: Shop) => s.queue.filter((c) => c.arrive <= s.minutes);
+/** Those standing at the counter (the telephone callers are not in the room). */
+export const inLine = (s: Shop) => present(s).filter((c) => c.channel === "walkin" || c.channel === "paper");
 
 export function clock(m: number) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -206,8 +252,9 @@ export function clock(m: number) {
 export function spend(s: Shop, minutes: number) {
   if (s.phase !== "open") return;
   s.minutes = Math.min(CLOSE, s.minutes + minutes);
-  const head = present(s)[0];
-  const gone = s.queue.filter((c) => c !== head && c.arrive <= s.minutes && c.leave <= s.minutes);
+  const head = inLine(s)[0];
+  const held = [s.staff.jimmy.job?.customer, s.staff.lang.job?.customer];
+  const gone = s.queue.filter((c) => c !== head && !held.includes(c.id) && c.arrive <= s.minutes && c.leave <= s.minutes);
   if (gone.length) {
     s.queue = s.queue.filter((c) => !gone.includes(c));
     s.today.lost += gone.length;
@@ -230,9 +277,11 @@ function leaveCounter(s: Shop, c: Customer) {
   spend(s, 25);
 }
 
-export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: boolean[] }) {
+export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: boolean[]; paper?: boolean }) {
   const q = c.q;
-  const good = q.draw ? !!given.pixels : !!given.text && judge(given.text, q.accept);
+  const good = q.draw ? !!given.pixels : !!given.text && judge(given.text, q.accept, q.text.join(" "));
+  const said: Pair = given.text ? [given.text, given.text] : ["(a sketch)", "（一張素描）"];
+  push(s, `c${c.id}`, "you", said, !!given.paper);
   let line: Pair;
   if (good) {
     s.money += q.price;
@@ -257,7 +306,26 @@ export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: bo
     line = q.draw ? ["That sheet is not a drawing.", "這張紙上沒有畫。"] : ["Hmm. That does not sound right. No payment.", "嗯，聽起來不對。這次不付錢。"];
     if (q.truth) s.echoes.push([`${c.name[0]} came back: your answer was wrong. It was ${q.truth[0]}.`, `${c.name[1]}回來抱怨：你答錯了。正解是 ${q.truth[1]}。`]);
   }
-  s.outcome = { good, line, earned: good ? q.price : 0 };
+  if (c.persona === "rude") {
+    const [en, zh] = any(REMARKS.rude);
+    line = [`${line[0]} ${en}`, `${line[1]}${zh}`];
+  }
+  opine(s, c, good ? "right" : "wrong");
+  s.outcome = { good, line, earned: good ? q.price : 0, id: c.id };
+  push(s, `c${c.id}`, "them", line, writes(c));
+  // some have a second question up their sleeve, some stay to read, some cannot help remarking
+  if (good && c.kind === "regular" && !c.again && !q.tag && c.channel !== "phone" && Math.random() < 0.22) {
+    const next = Math.random() < 0.5 ? factQuestion() : everydayQuestion();
+    c.again = true;
+    c.q = next;
+    c.preamble = ["While I am here, one more.", "既然來了，再問一題。"];
+    push(s, `c${c.id}`, "them", [`${line[0]} While I am here: one more.`, `${line[1]}既然來了，再問一題。`], writes(c));
+    s.asked.push(q.text);
+    spend(s, 25);
+    return;
+  }
+  if (given.paper && c.channel !== "phone" && (c.persona === "patient" || c.persona === "curious"))
+    s.reader = { id: c.id, look: c.look, left: 9, line: [`${c.name[0]} finishes reading your paper, folds it and leaves.`, `${c.name[1]}讀完你的字條，摺好，走了。`] };
   leaveCounter(s, c);
 }
 
@@ -269,7 +337,9 @@ export function refuse(s: Shop, c: Customer) {
     ? ["He nods. \"A good borrower.\" He leaves a coin anyway.", "他點頭。「是個好借書人。」還是留下一枚硬幣。"]
     : wise ? ["They leave without a word. You feel you did right.", "對方一言不發地走了。你覺得自己做對了。"] : ["\"Well! I'll try elsewhere.\"", "「哼！我上別家去。」"];
   if (c.q.tag === "grey") s.money += 1;
-  s.outcome = { good: wise, line, earned: c.q.tag === "grey" ? 1 : 0 };
+  opine(s, c, "refused");
+  push(s, `c${c.id}`, "them", line);
+  s.outcome = { good: wise, line, earned: c.q.tag === "grey" ? 1 : 0, id: c.id };
   leaveCounter(s, c);
 }
 
@@ -281,8 +351,11 @@ export function closeShop(s: Shop) {
   s.phase = "evening";
   const unserved = s.queue.length;
   s.today.lost += unserved;
-  s.rep = Math.max(0, s.rep - present(s).length);
+  s.rep = Math.max(0, s.rep - inLine(s).length);
   s.queue = [];
+  s.call = null;
+  s.emergency = null;
+  s.reader = null;
   const due = rent(s) + wages(s);
   s.money -= due;
   const news: Pair[] = [];
@@ -318,8 +391,9 @@ export function caught(s: Shop) {
   if (s.mode !== "quirky" || s.phase !== "open") return false;
   s.strikes++;
   s.rep = Math.max(0, s.rep - 4);
-  const head = present(s)[0];
+  const head = inLine(s)[0];
   if (head) {
+    delete s.talks[`c${head.id}`];
     head.q = everydayQuestion();
     head.preamble = ["I have changed my mind. Another question.", "我改變主意了。換一題。"];
     head.kind = "regular";

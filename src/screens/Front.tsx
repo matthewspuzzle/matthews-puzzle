@@ -77,7 +77,7 @@ export function Title(p: TitleProps) {
                       {m === "easy" ? tr("EASY", "輕鬆") : tr("QUIRKY", "奇趣")}
                     </Btn>
                   ))}
-                  <p className="mode-note">{tr("EASY: the POSTman, pigeons and walk-ins help out.", "輕鬆：郵差、信鴿和訪客都來幫忙。")}</p>
+                  <p className="mode-note">{tr("EASY: your lenders, pigeons and walk-ins help out.", "輕鬆：知識行員、信鴿和訪客都來幫忙。")}</p>
                   <p className="mode-note">{tr("QUIRKY: a proctored exam. On your own. No AI, no other tabs.", "奇趣：如同監考。全靠自己。沒有 AI，不准切換分頁。")}</p>
                   {p.resume && <p className="mode-note">{tr("A new game replaces the save for that mode.", "開新遊戲會覆蓋該模式的存檔。")}</p>}
                   <Btn onClick={() => setPicking(false)}>{t("back")}</Btn>

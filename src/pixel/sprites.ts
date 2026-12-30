@@ -1,8 +1,9 @@
 // The game's own figures, enlarged at font-pixel resolution.
 import data from "../game/original.json";
-import { drawCharacter, type Dir } from "../game/render";
+import type { Dir } from "../game/render";
+import { PLAYER, person, type Body } from "./folk";
 import type { Look } from "../game/cosmetics";
-import { enlarge, fromCanvas, fromRows, rgb, shade, toCanvas } from "./epx";
+import { enlarge, fromRows, rgb, shade, toCanvas } from "./epx";
 
 const cache = new Map<string, HTMLCanvasElement>();
 function memo(key: string, make: () => HTMLCanvasElement) {
@@ -15,14 +16,20 @@ function memo(key: string, make: () => HTMLCanvasElement) {
 }
 
 /** 24×30 figure (feet and hat room included), n times the size. */
-export function character(look: Look, dir: Dir, frame: number, bob: number, n: number) {
-  return memo(`c${JSON.stringify(look)}${dir}${frame}${bob}${n}`, () => {
+export function character(look: Look, dir: Dir, frame: number, bob: number, n: number, body: Body = PLAYER) {
+  return memo(`c${JSON.stringify(look)}${JSON.stringify(body)}${dir}${frame}${bob}${n}`, () => {
+    const small = document.createElement("canvas");
+    small.width = 24;
+    small.height = 30;
+    person(small.getContext("2d")!, 4, 7, body, { dir, frame, bob }, look);
+    if (n === 1) return small;
     const c = document.createElement("canvas");
-    c.width = 24;
-    c.height = 30;
-    drawCharacter(c.getContext("2d", { willReadFrequently: true })!, 4, 8, dir, frame, bob, look);
-    if (n === 1) return c;
-    return toCanvas(shade(enlarge(fromCanvas(c), n), rgb(0xffffff), rgb(0x000000), 1));
+    c.width = 24 * n;
+    c.height = 30 * n;
+    const g = c.getContext("2d")!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(small, 0, 0, c.width, c.height);
+    return c;
   });
 }
 

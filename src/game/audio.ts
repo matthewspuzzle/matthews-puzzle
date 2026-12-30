@@ -1,4 +1,5 @@
 // Every sound, including the music, is synthesised at run time.
+import { TRACKS } from "./tracks";
 let ctx: AudioContext | null = null;
 let sfxBus: GainNode;
 let musicBus: GainNode;
@@ -131,66 +132,57 @@ export const sfx = {
 };
 
 // ---------------------------------------------------------------- music
-export type Track = "title" | "l1" | "l2" | "l3";
-const N = (s: string) =>
-  s.split(" ").map((n) => {
-    if (n === ".") return 0;
-    const m = /^([A-G])(#?)(\d)$/.exec(n)!;
-    const semi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as "C"] + (m[2] ? 1 : 0);
-    return 440 * 2 ** ((semi + 12 * (Number(m[3]) + 1) - 69) / 12);
-  });
+export type Track = "title" | "shop";
 
-const TRACKS: Record<Track, { bpm: number; lead: number[]; bass: number[] }> = {
-  title: {
-    bpm: 112,
-    lead: N("E5 . G5 . B5 . A5 G5 E5 . . . D5 . E5 . C5 . E5 . G5 . F#5 E5 D5 . . . B4 . D5 ."),
-    bass: N("E3 . E3 . E3 . E3 . C3 . C3 . C3 . C3 . A2 . A2 . A2 . A2 . B2 . B2 . B2 . B2 ."),
-  },
-  l1: {
-    bpm: 92,
-    lead: N("A4 . . C5 . . E5 . D5 . . . . . . . G4 . . B4 . . D5 . C5 . . . . . . ."),
-    bass: N("A2 . . . E3 . . . A2 . . . E3 . . . G2 . . . D3 . . . C3 . . . E3 . . ."),
-  },
-  l2: {
-    bpm: 108,
-    lead: N("D5 . F5 . A5 . F5 . D5 E5 F5 . E5 . . . C5 . E5 . G5 . E5 . C5 D5 E5 . D5 . . ."),
-    bass: N("D3 . A2 . D3 . A2 . D3 . A2 . D3 . A2 . C3 . G2 . C3 . G2 . A#2 . F2 . A2 . E2 ."),
-  },
-  l3: {
-    bpm: 124,
-    lead: N("C5 G5 . C6 . G5 E5 . C4 . E4 . G4 . C5 . A#4 F5 . A#5 . F5 D5 . A#3 . D4 . F4 . A#4 ."),
-    bass: N("C3 . C2 . C3 . C2 . C3 . C2 . C3 . C2 . A#2 . A#1 . A#2 . A#1 . G2 . G1 . G2 . B2 ."),
-  },
-};
-
+/** A piece is heard for at least this long before the wireless moves on. */
+const AIRTIME = 50;
+let playing = TRACKS.findIndex((t) => t.title === "Nadir Morning");
 let current: Track | null = null;
 let timer = 0;
 let beat = 0;
+let heard = 0;
 let nextAt = 0;
+const listeners = new Set<() => void>();
+
+export const onTrack = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+export const nowPlaying = () => ({ n: playing + 1, of: TRACKS.length, title: TRACKS[playing].title, by: TRACKS[playing].by });
+export function skipTrack(step: number) {
+  playing = (playing + step + TRACKS.length) % TRACKS.length;
+  beat = heard = 0;
+  listeners.forEach((fn) => fn());
+}
 
 export function playMusic(track: Track) {
-  if (current === track && timer) return;
+  // the shop tunes in somewhere new; the title always has its own morning
+  if (current !== track && timer) skipTrack(track === "shop" ? Math.floor(Math.random() * (TRACKS.length - 1)) + 1 : TRACKS.findIndex((t) => t.title === "Nadir Morning") - playing);
   current = track;
-  beat = 0;
-  nextAt = 0;
-  window.clearInterval(timer);
+  if (timer) return;
   timer = window.setInterval(() => {
     if (!ctx || ctx.state !== "running" || !current || !mix.musicOn) return;
-    const t = TRACKS[current];
-    const step = 30 / t.bpm;
     if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
     while (nextAt < ctx.currentTime + 0.3) {
+      const t = TRACKS[playing];
+      const step = 30 / t.bpm;
       const at = nextAt - ctx.currentTime;
-      const lead = t.lead[beat % t.lead.length];
-      const bass = t.bass[beat % t.bass.length];
-      if (lead) {
-        tone(lead, step * 1.6, at, "square", 0.045, undefined, musicBus);
-        tone(lead, step, at + step * 1.5, "square", 0.012, undefined, musicBus);
+      const pos = beat % t.length;
+      for (const [freq, start, len] of t.lead) {
+        if (start < pos || start >= pos + 1) continue;
+        const when = at + (start - pos) * step;
+        tone(freq, step * (len + 0.6), when, "square", 0.042, undefined, musicBus);
+        if (len >= 4) tone(freq, step * len, when, "triangle", 0.07, undefined, musicBus);
       }
-      if (bass) tone(bass, step * 1.7, at, "triangle", 0.17, undefined, musicBus);
-      if (beat % 4 === 2) noise(0.03, at, 6000, 0.05, "highpass", musicBus);
+      for (const [freq, start, len] of t.bass) if (start >= pos && start < pos + 1) tone(freq, step * len, at + (start - pos) * step, "triangle", 0.15, undefined, musicBus);
       beat++;
+      heard += step;
       nextAt += step;
+      // the end of a time through, after enough of it
+      if (heard >= AIRTIME && beat % t.length === 0) {
+        skipTrack(1);
+        nextAt += 1.2;
+      }
     }
   }, 100);
 }

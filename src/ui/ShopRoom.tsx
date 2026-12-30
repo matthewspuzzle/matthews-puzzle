@@ -1,188 +1,64 @@
-// The shop floor, seen as the maze used to be: walk about with the arrow keys,
-// WASD or a swipe, or tap a spot and walk there. Walking into a thing uses it.
+// The shop floor: roam freely with the arrow keys or WASD, or tap a spot and
+// walk there. Walking into a thing, or tapping someone, uses it. The lenders,
+// the customers and the POSTman go about their own business meanwhile.
 import { useEffect, useRef } from "react";
-import data from "../game/original.json";
-import { STATION_ART, drawCharacter, type Dir } from "../game/render";
-import { DEFAULT_LOOK, type Look } from "../game/cosmetics";
+import type { Look } from "../game/cosmetics";
+import type { Dir } from "../game/render";
 import { sfx } from "../game/audio";
+import { BENCH, DOOR, H, PLACE, POSTMAN_AT, QUEUE, W, hitStation, route, walkable, type Pt, type Station } from "../game/room";
+import type { Task } from "../game/people";
+import { GREY, JIMMY, LANG, PLAYER, POSTMAN, bodyFrom, person, type Body, type G, type Pose } from "../pixel/folk";
+import { PROPS, heldBook, lights, px, room } from "../pixel/room";
 
-export type Station = "library" | "map" | "pigeon" | "ledger" | "typewriter" | "drawer" | "chess" | "abacus" | "postman" | "customer";
-
-const COLS = 8;
-const ROWS = 6;
-const W = COLS * 32 + 8;
-const H = ROWS * 32 + 8;
-type Cell = [number, number];
-
-const AT: Record<Station, Cell[]> = {
-  library: [[0, 0], [1, 0], [2, 0], [3, 0]],
-  map: [[4, 0], [5, 0]],
-  pigeon: [[6, 0]],
-  ledger: [[7, 0]],
-  typewriter: [[0, 2]],
-  drawer: [[0, 4]],
-  chess: [[7, 2]],
-  abacus: [[7, 4]],
-  postman: [[5, 2]],
-  customer: [[2, 4], [3, 4], [4, 4]],
-};
-const stationAt = (x: number, y: number) => (Object.keys(AT) as Station[]).find((k) => AT[k].some(([a, b]) => a === x && b === y));
-const walkable = (x: number, y: number) => x >= 0 && x < COLS && y >= 1 && y <= 4 && !stationAt(x, y);
-const DIRS: [Dir, number, number][] = [["up", 0, -1], ["down", 0, 1], ["left", -1, 0], ["right", 1, 0]];
-
-/** Shortest way to a cell next to `target` (or to `target` itself if it is floor). */
-function route(from: Cell, station: Station | undefined, target: Cell): Cell[] | null {
-  const goal = (x: number, y: number) =>
-    station ? AT[station].some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1) : x === target[0] && y === target[1];
-  const seen = new Set([`${from}`]);
-  const todo: { at: Cell; path: Cell[] }[] = [{ at: from, path: [] }];
-  while (todo.length) {
-    const { at, path } = todo.shift()!;
-    if (goal(...at)) return path;
-    for (const [, dx, dy] of DIRS) {
-      const to: Cell = [at[0] + dx, at[1] + dy];
-      if (!walkable(...to) || seen.has(`${to}`)) continue;
-      seen.add(`${to}`);
-      todo.push({ at: to, path: [...path, to] });
-    }
-  }
-  return null;
-}
-const facing = (from: Cell, to: Cell): Dir => (to[0] > from[0] ? "right" : to[0] < from[0] ? "left" : to[1] > from[1] ? "down" : "up");
-
-type G = CanvasRenderingContext2D;
-const px = (g: G, x: number, y: number, w: number, h: number, c: string) => {
-  g.fillStyle = c;
-  g.fillRect(x, y, w, h);
-};
-const stamp = (g: G, x: number, y: number, rows: string[], light: string, dark = "#05030f") =>
-  rows.forEach((r, j) => [...r].forEach((c, i) => c !== "." && px(g, x + i, y + j, 1, 1, c === "O" ? light : dark)));
-
-const SPINES = ["#ff4fd8", "#35f0ff", "#ffe45e", "#8dff6a", "#ff8a3d", "#b18bff"];
-const POST_CAP = [".....OOOOOO.....", "....OOOOOOOO....", "...OOOOXXOOOO...", "...OOOXXXXOOO...", "..XXXXXXXXXXXX..", "..OOOOOOOOOOOO.."];
-
+export type { Station };
 export type RoomState = {
-  customers: { look: Look; grey: boolean }[];
+  customers: { id: number; look: Look; grey: boolean; paper: boolean }[];
+  staff: Record<"jimmy" | "lang", { task: Task; job: boolean; mood: number; book: string | null }>;
+  reader: { id: number; look: Look } | null;
   unread: boolean;
   night: number;
   look: Look;
+  pigeons: number;
+  emergency: { kind: "fire" | "raid" | "legal"; grow: number } | null;
+  ringing: "jimmy" | "lang" | "store" | null;
+  names: { jimmy: string; lang: string };
 };
 
-function paint(g: G, r: RoomState, me: { x: number; y: number; dir: Dir; frame: number }, time: number) {
-  const cell = (x: number, y: number) => ({ x: 4 + x * 32, y: 4 + y * 32 });
-  px(g, 0, 0, W, H, "#120a2e");
-  // floor tiles
-  for (let i = 0; i < COLS; i++)
-    for (let j = 1; j < ROWS; j++) {
-      const { x, y } = cell(i, j);
-      px(g, x, y, 32, 32, (i + j) % 2 ? "#170d38" : "#1b1041");
-      px(g, x, y, 1, 1, "#4b35a0");
+type Walker = { x: number; y: number; dir: Dir; path: Pt[]; walked: number; task?: string; idle: number };
+const walker = (x: number, y: number): Walker => ({ x, y, dir: "down", path: [], walked: 0, idle: 0 });
+
+const SPOTS: Record<"jimmy" | "lang", Record<Exclude<Task, "stroll">, [number, number, Dir]>> = {
+  jimmy: { desk: [30, 199, "down"], phone: [30, 199, "down"], read: [44, 140, "down"], map: [212, 134, "up"], pigeon: [272, 134, "up"], counter: [152, 218, "down"], tidy: [72, 132, "up"], odd: [120, 132, "up"] },
+  lang: { desk: [330, 199, "down"], phone: [330, 199, "down"], read: [168, 140, "down"], map: [242, 134, "up"], pigeon: [292, 134, "up"], counter: [204, 218, "down"], tidy: [150, 132, "up"], odd: [14, 232, "left"] },
+};
+const COVERS: Record<string, string> = { add: "#6e2a26", sub: "#254b3c", mul: "#22385a", div: "#8a6a3c", units: "#4b3553", bases: "#31535c", formats: "#933f2a", wiki: "#5a3820" };
+
+function advance(w: Walker, dt: number, speed: number) {
+  let left = dt * speed;
+  while (w.path.length && left > 0) {
+    const t = w.path[0];
+    const dx = t.x - w.x, dy = t.y - w.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0.01) w.dir = Math.abs(dx) > Math.abs(dy) * 1.1 ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+    const move = Math.min(d, left);
+    if (d <= left) {
+      w.x = t.x;
+      w.y = t.y;
+      w.path.shift();
+    } else {
+      w.x += (dx / d) * move;
+      w.y += (dy / d) * move;
     }
-  // the back wall
-  px(g, 0, 0, W, 34, "#24144f");
-  px(g, 0, 34, W, 2, "#35f0ff");
-  // library shelves
-  for (let i = 0; i < 4; i++) {
-    const { x } = cell(i, 0);
-    px(g, x + 1, 3, 30, 31, "#05030f");
-    for (let row = 0; row < 3; row++) {
-      let a = x + 3;
-      for (let n = 0; a < x + 28; n++) {
-        const w = 2 + ((i * 7 + row * 3 + n) % 3);
-        const h = 6 + ((i + row + n * 5) % 3);
-        px(g, a, 5 + row * 10 + 8 - h, Math.min(w, x + 29 - a), h, SPINES[(i * 5 + row * 2 + n) % SPINES.length]);
-        a += w + 1;
-      }
-      px(g, x + 1, 13 + row * 10, 30, 2, "#7a4a8f");
-    }
+    w.walked += move;
+    left -= Math.max(move, 0.01);
   }
-  // the city map in its frame
-  {
-    const x = cell(4, 0).x + 4;
-    px(g, x, 4, 56, 28, "#ffe45e");
-    px(g, x + 2, 6, 52, 24, "#05030f");
-    for (let a = 8; a < 50; a += 10) px(g, x + a, 6, 1, 24, "#35f0ff");
-    for (let b = 11; b < 28; b += 7) px(g, x + 2, b, 52, 1, "#35f0ff");
-    px(g, x + 48, 6, 4, 24, "#2a5cff");
-    for (const [a, b, c] of [[12, 9, "#ff4fd8"], [22, 16, "#8dff6a"], [33, 23, "#ffe45e"], [40, 9, "#ff8a3d"]] as const) px(g, x + a, b, 3, 3, c);
-  }
-  // pigeon perch
-  {
-    const x = cell(6, 0).x;
-    px(g, x + 4, 25, 24, 2, "#ff8a3d");
-    const bird = (data.bird as string[][])[Math.floor(time / 600) % 2];
-    stamp(g, x + 11, 25 - bird.length, bird, "#e9f6ff");
-    if (r.unread && Math.floor(time / 400) % 2) px(g, x + 24, 6, 4, 4, "#ff4fd8");
-  }
-  // ledger and standings chalkboard
-  {
-    const x = cell(7, 0).x;
-    px(g, x + 3, 5, 26, 26, "#8dff6a");
-    px(g, x + 5, 7, 22, 22, "#0c2a22");
-    [[18, "#e9f6ff"], [12, "#ffe45e"], [15, "#35f0ff"], [8, "#ff4fd8"]].forEach(([w, c], i) => px(g, x + 7, 10 + i * 5, w as number, 2, c as string));
-  }
-  const table = (x: number, y: number) => {
-    px(g, x + 2, y + 20, 28, 4, "#7a4a8f");
-    px(g, x + 4, y + 24, 2, 7, "#7a4a8f");
-    px(g, x + 26, y + 24, 2, 7, "#7a4a8f");
-  };
-  // typewriter and drawing desk
-  for (const [k, art, c] of [["typewriter", STATION_ART.typewriter, "#35f0ff"], ["drawer", STATION_ART.drawer, "#ffe45e"]] as const) {
-    const { x, y } = cell(...AT[k][0]);
-    table(x, y);
-    stamp(g, x + 7, y + 9, art, c);
-  }
-  // chess table
-  {
-    const { x, y } = cell(...AT.chess[0]);
-    table(x, y);
-    for (let a = 0; a < 8; a++) for (let b = 0; b < 4; b++) px(g, x + 8 + a * 2, y + 12 + b * 2, 2, 2, (a + b) % 2 ? "#05030f" : "#e9f6ff");
-    px(g, x + 9, y + 7, 3, 7, "#ff4fd8");
-    px(g, x + 20, y + 9, 3, 5, "#35f0ff");
-  }
-  // abacus on its table
-  {
-    const { x, y } = cell(...AT.abacus[0]);
-    table(x, y);
-    px(g, x + 5, y + 6, 22, 14, "#ff8a3d");
-    px(g, x + 7, y + 8, 18, 10, "#05030f");
-    for (let a = 0; a < 6; a++) {
-      px(g, x + 8 + a * 3, y + 8, 1, 10, "#7a4a8f");
-      px(g, x + 7 + a * 3, y + 9 + (a % 3), 3, 2, SPINES[a]);
-      px(g, x + 7 + a * 3, y + 15 - (a % 2), 3, 2, SPINES[a]);
-    }
-  }
-  // the POSTman at his post
-  {
-    const { x, y } = cell(...AT.postman[0]);
-    const bob = Math.floor(time / 700) % 2;
-    drawCharacter(g, x + 8, y + 4, "down", 0, bob, DEFAULT_LOOK);
-    stamp(g, x + 8, y + 3 + bob, POST_CAP, "#35f0ff");
-  }
-  const me_ = () => drawCharacter(g, me.x, me.y, me.dir, me.frame, 0, r.look);
-  const counterTop = cell(2, 4);
-  if (me.y < counterTop.y - 8) me_();
-  // the counter
-  px(g, counterTop.x, counterTop.y + 10, 96, 6, "#ff4fd8");
-  px(g, counterTop.x, counterTop.y + 16, 96, 16, "#3a1c6b");
-  for (let a = 8; a < 96; a += 16) px(g, counterTop.x + a, counterTop.y + 19, 8, 10, "#24144f");
-  if (me.y >= counterTop.y - 8) me_();
-  // the queue, on their side of the counter
-  r.customers.slice(0, 5).forEach((c, i) => {
-    const { x, y } = cell(3 + i, 5);
-    const bob = Math.floor(time / 600 + i) % 2;
-    drawCharacter(g, x + (i ? 4 : 8), y + 6, i ? "left" : "up", 0, bob, c.look);
-    if (c.grey) for (let a = x + 2; a < x + 30; a++) for (let b = y + 18; b < y + 29; b++) if ((a + b) % 2) px(g, a, b, 1, 1, "#777a8c");
-    if (!i && Math.floor(time / 400) % 2) {
-      px(g, x + 24, y + 2, 2, 6, "#ffe45e");
-      px(g, x + 24, y + 10, 2, 2, "#ffe45e");
-    }
-  });
-  // street door and the hour of the day in its window
-  const d = cell(0, 5);
-  px(g, d.x + 6, d.y + 4, 24, 28, "#7a4a8f");
-  px(g, d.x + 8, d.y + 6, 20, 14, r.night > 0.75 ? "#2a1a5e" : r.night > 0.5 ? "#ff8a3d" : "#35f0ff");
-  px(g, d.x + 24, d.y + 23, 2, 3, "#ffe45e");
+}
+const stride = (w: Walker) => (w.path.length ? [1, 0, 3, 0][Math.floor(w.walked / 6) % 4] : 0);
+
+function draw(g: G, w: Walker, body: Body, time: number, look?: Look, pose?: Partial<Pose>) {
+  const x = Math.round(w.x), y = Math.round(w.y);
+  px(g, x - 6, y - 1, 12, 3, "#00000045");
+  person(g, x - 8, y - 22, body, { dir: w.dir, frame: stride(w), bob: !w.path.length && Math.floor((time + x * 9) / 700) % 2 ? 1 : 0, ...pose }, look);
 }
 
 type Props = { state: RoomState; speed: number; frozen: boolean; goTo: { station: Station; at: number } | null; onUse: (s: Station) => void; label: string };
@@ -192,86 +68,219 @@ export default function ShopRoom(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef(props);
   live.current = props;
-  const walk = useRef({ cell: [3, 2] as Cell, x: 4 + 3 * 32 + 8, y: 4 + 2 * 32 + 6, dir: "down" as Dir, path: [] as Cell[], then: null as Station | null, walked: 0 });
+  const me = useRef<Walker & { then: Station | null }>({ ...walker(180, 196), then: null });
+  const staff = useRef({ jimmy: walker(30, 199), lang: walker(330, 199) });
+  const folk = useRef(new Map<number, Walker>());
+  const leaving = useRef<{ w: Walker; body: Body; look?: Look }[]>([]);
+  const bodies = useRef(new Map<number, { body: Body; look: Look }>());
+  const reader = useRef<Walker | null>(null);
+  const readerWas = useRef<{ id: number; look: Look } | null>(null);
+  const keys = useRef(new Set<Dir>());
+  const bumped = useRef(false);
 
-  const go = (station: Station | undefined, target: Cell) => {
-    const w = walk.current;
-    const path = route(w.cell, station, target);
-    if (!path) return;
-    w.path = path;
-    w.then = station ?? null;
-  };
-  const step = (dir: Dir) => {
-    const w = walk.current;
-    if (live.current.frozen || w.path.length) return;
-    w.dir = dir;
-    const [, dx, dy] = DIRS.find((d) => d[0] === dir)!;
-    const to: Cell = [w.cell[0] + dx, w.cell[1] + dy];
-    if (walkable(...to)) {
-      w.path = [to];
-      w.then = null;
-      sfx.step();
-    } else {
-      const s = stationAt(...to);
-      if (s) live.current.onUse(s);
-      else sfx.bump();
+  const goal = (station: Station): Pt => {
+    if (station === "jimmy" || station === "lang") {
+      const w = staff.current[station];
+      return { x: w.x + (w.x < W / 2 ? 24 : -24), y: Math.max(132, w.y + 12) };
     }
+    return PLACE[station].spot;
+  };
+  const go = (station: Station | null, target?: Pt) => {
+    const m = me.current;
+    m.then = station;
+    m.path = route(m, station ? goal(station) : target!);
   };
 
   useEffect(() => {
-    if (props.goTo) go(props.goTo.station, AT[props.goTo.station][0]);
+    if (props.goTo) go(props.goTo.station);
   }, [props.goTo]);
 
   useEffect(() => {
-    const keys: Record<string, Dir> = { arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right", w: "up", s: "down", a: "left", d: "right" };
-    const onKey = (e: KeyboardEvent) => {
-      const dir = keys[e.key.toLowerCase()];
+    const map: Record<string, Dir> = { arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right", w: "up", s: "down", a: "left", d: "right" };
+    const down = (e: KeyboardEvent) => {
+      const dir = map[e.key.toLowerCase()];
       if (!dir || e.ctrlKey || e.metaKey || e.altKey || live.current.frozen || (e.target as Element).matches?.("input, textarea, .ab-rod, .px-slider")) return;
       e.preventDefault();
-      step(dir);
+      me.current.path = [];
+      me.current.then = null;
+      keys.current.add(dir);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const up = (e: KeyboardEvent) => {
+      const dir = map[e.key.toLowerCase()];
+      if (dir) keys.current.delete(dir);
+      bumped.current = false;
+    };
+    const drop = () => keys.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", drop);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", drop);
+    };
   }, []);
 
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
+    let strolls = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const w = walk.current;
-      let left = Math.min(64, now - last) * [0.07, 0.11, 0.18][live.current.speed - 1];
+      const dt = Math.min(64, now - last);
       last = now;
-      while (w.path.length && left > 0) {
-        const [cx, cy] = w.path[0];
-        const tx = 4 + cx * 32 + 8, ty = 4 + cy * 32 + 6;
-        const dist = Math.abs(tx - w.x) + Math.abs(ty - w.y);
-        const move = Math.min(dist, left);
-        if (dist) w.dir = facing([w.x, w.y], [tx, ty]);
-        w.x += Math.sign(tx - w.x) * Math.min(Math.abs(tx - w.x), move);
-        w.y += Math.sign(ty - w.y) * Math.min(Math.abs(ty - w.y), move);
-        w.walked += move;
-        left -= move;
-        if (w.x === tx && w.y === ty) {
-          w.cell = w.path.shift()!;
-          if (!w.path.length && w.then) {
-            const s = w.then;
-            w.then = null;
-            const near = AT[s].find(([a, b]) => Math.abs(a - w.cell[0]) + Math.abs(b - w.cell[1]) === 1)!;
-            w.dir = facing(w.cell, near);
-            live.current.onUse(s);
+      const p = live.current;
+      const r = p.state;
+      const m = me.current;
+      const speed = [0.07, 0.11, 0.18][p.speed - 1];
+
+      // the player, by keys
+      if (p.frozen) keys.current.clear();
+      else if (keys.current.size) {
+        const k = keys.current;
+        const dx = (k.has("right") ? 1 : 0) - (k.has("left") ? 1 : 0), dy = (k.has("down") ? 1 : 0) - (k.has("up") ? 1 : 0);
+        if (dx || dy) {
+          const step = (speed * dt) / Math.hypot(dx, dy);
+          const nx = m.x + dx * step, ny = m.y + dy * step;
+          let moved = false;
+          if (dx && walkable(nx, m.y)) { m.x = nx; moved = true; }
+          if (dy && walkable(m.x, ny)) { m.y = ny; moved = true; }
+          m.dir = dx ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+          if (moved) {
+            const before = Math.floor(m.walked / 14);
+            m.walked += speed * dt;
+            if (Math.floor(m.walked / 14) !== before) sfx.step();
+            m.path = [];
+          } else if (!bumped.current) {
+            // walking into a thing uses it
+            const lender = (["jimmy", "lang"] as const).find((id) => Math.abs(staff.current[id].x - m.x - dx * 14) < 16 && Math.abs(staff.current[id].y - m.y - dy * 14) < 22);
+            const near = hitStation(m.x + dx * 10, m.y + dy * 10) ?? lender;
+            bumped.current = true;
+            if (near) { k.clear(); p.onUse(near); }
+            else sfx.bump();
           }
         }
       }
-      // already standing beside what was asked for
-      if (!w.path.length && w.then) {
-        const s = w.then;
-        w.then = null;
-        live.current.onUse(s);
+      const held = keys.current.size > 0;
+      advance(m, dt, speed);
+      if (!m.path.length && m.then) {
+        const s = m.then;
+        m.then = null;
+        if (s !== "jimmy" && s !== "lang") m.dir = s === "customer" || s === "postman" ? (s === "postman" ? "left" : "down") : "up";
+        p.onUse(s);
       }
+
+      // the lenders
+      for (const id of ["jimmy", "lang"] as const) {
+        const w = staff.current[id];
+        const task = r.staff[id].task;
+        if (w.task !== task) {
+          w.task = task;
+          const to = task === "stroll" ? { x: id === "jimmy" ? 60 + (strolls++ % 4) * 40 : 200 + (strolls++ % 4) * 30, y: 194 } : { x: SPOTS[id][task][0], y: SPOTS[id][task][1] };
+          w.path = route(w, to);
+        }
+        advance(w, dt, 0.06);
+        if (!w.path.length && task !== "stroll") w.dir = SPOTS[id][task][2];
+      }
+
+      // customers come in by the door and leave the same way
+      const here = new Set(r.customers.map((c) => c.id));
+      r.customers.forEach((c, i) => {
+        let w = folk.current.get(c.id);
+        if (!w) folk.current.set(c.id, (w = walker(DOOR.x, DOOR.y)));
+        bodies.current.set(c.id, { body: c.grey ? GREY : bodyFrom(c.id), look: c.look });
+        const spot = QUEUE[Math.min(i, QUEUE.length - 1)];
+        // the curious and the restless wander a little while they wait
+        const wander = i > 0 && !c.grey && c.id % 3 === 0 && Math.floor(now / 7000 + c.id) % 3 === 0;
+        const to = wander ? { x: 250 + (c.id % 4) * 16, y: 194 + (c.id % 2) * 14 } : spot;
+        const key = `${to.x},${to.y}`;
+        if (w.task !== key) {
+          w.task = key;
+          w.path = route(w, to);
+        }
+        advance(w, dt, 0.055);
+        if (!w.path.length) w.dir = "up";
+      });
+      for (const [id, w] of folk.current) {
+        if (here.has(id)) continue;
+        folk.current.delete(id);
+        const b = bodies.current.get(id)!;
+        if (r.reader?.id === id) continue;
+        w.path = route(w, DOOR);
+        leaving.current.push({ w, body: b.body, look: b.look });
+      }
+      if (r.reader && !reader.current) {
+        reader.current = walker(QUEUE[0].x, QUEUE[0].y);
+        reader.current.path = route(reader.current, BENCH);
+      } else if (!r.reader && reader.current) {
+        reader.current.path = route(reader.current, DOOR);
+        leaving.current.push({ w: reader.current, body: bodyFrom(readerWas.current?.id ?? 0), look: readerWas.current?.look });
+        reader.current = null;
+      }
+      if (r.reader) readerWas.current = r.reader;
+      leaving.current = leaving.current.filter(({ w }) => w.path.length);
+      leaving.current.forEach(({ w }) => advance(w, dt, 0.07));
+      if (reader.current) advance(reader.current, dt, 0.05);
+
       const g = canvas.current?.getContext("2d");
       if (!g) return;
-      paint(g, live.current.state, { x: Math.round(w.x), y: Math.round(w.y), dir: w.dir, frame: w.path.length ? [1, 0, 2, 0][Math.floor(w.walked / 8) % 4] : 0 }, now);
+      room(g, r.night, now, r.pigeons);
+      const items: { y: number; run: () => void }[] = PROPS.map((o) => ({ y: o.y, run: () => o.draw(g, now) }));
+      items.push({ y: m.y, run: () => draw(g, m, PLAYER, now, r.look, held && m.walked ? { frame: [1, 0, 3, 0][Math.floor(m.walked / 6) % 4] } : undefined) });
+      items.push({ y: POSTMAN_AT.y, run: () => draw(g, { ...walker(POSTMAN_AT.x, POSTMAN_AT.y) }, POSTMAN, now) });
+      for (const id of ["jimmy", "lang"] as const) {
+        const w = staff.current[id];
+        const s = r.staff[id];
+        const there = !w.path.length;
+        const reading = there && !!s.book;
+        items.push({ y: w.y, run: () => {
+          draw(g, w, id === "jimmy" ? JIMMY : LANG, now, undefined, reading ? { arms: "book", dir: "down" } : there && s.task === "phone" ? { arms: "phone" } : there && s.task === "tidy" && Math.floor(now / 500) % 2 ? { arms: "up" } : undefined);
+          if (reading) heldBook(g, Math.round(w.x) - 7, Math.round(w.y) - 9, COVERS[s.book!] ?? "#5a3820", now);
+          if (there && s.task === "pigeon") px(g, w.x - 3, w.y - 34 + (Math.floor(now / 300) % 2), 6, 3, "#c6ccd1");
+        } });
+      }
+      r.customers.forEach((c) => {
+        const w = folk.current.get(c.id)!;
+        items.push({ y: w.y, run: () => {
+          draw(g, w, bodies.current.get(c.id)!.body, now, c.look);
+          if (c.paper && !w.path.length) { px(g, w.x + 6, w.y - 12, 6, 7, "#f4ecd6"); px(g, w.x + 7, w.y - 10, 4, 1, "#6a5c48"); px(g, w.x + 7, w.y - 8, 3, 1, "#6a5c48"); }
+        } });
+      });
+      leaving.current.forEach((l) => items.push({ y: l.w.y, run: () => draw(g, l.w, l.body, now, l.look) }));
+      if (reader.current) {
+        const w = reader.current;
+        items.push({ y: Math.max(w.y, 263), run: () => {
+          draw(g, w, bodyFrom(readerWas.current?.id ?? 0), now, readerWas.current?.look, w.path.length ? undefined : { dir: "down", sit: true, arms: "book" });
+          if (!w.path.length) heldBook(g, w.x - 7, w.y - 10, "#f4ecd6", 0);
+        } });
+      }
+      items.sort((a, b) => a.y - b.y).forEach((o) => o.run());
+      lights(g, r.night, now, r.emergency?.kind ?? null, r.emergency?.grow ?? 0);
+
+      // names, and who wants you
+      const blink = Math.floor(now / 350) % 2;
+      const bang = (x: number, y: number, c = "#ffd45a") => { px(g, x - 3, y - 10, 7, 11, "#2a1c12"); px(g, x - 1, y - 8, 3, 5, c); px(g, x - 1, y - 2, 3, 2, c); };
+      g.font = '12px "Fusion Pixel 12px Proportional TC", monospace';
+      g.textBaseline = "top";
+      g.textAlign = "center";
+      const tag = (text: string, x: number, y: number) => {
+        const w = Math.ceil(g.measureText(text).width) + 4;
+        const left = Math.round(Math.max(1, Math.min(W - w - 1, x - w / 2)));
+        px(g, left, y, w, 13, "#20160fcc");
+        g.fillStyle = "#f6ead0";
+        g.fillText(text, left + w / 2, y);
+      };
+      for (const id of ["jimmy", "lang"] as const) {
+        const w = staff.current[id];
+        tag(r.names[id], w.x, Math.round(w.y) - 41);
+        if (r.ringing === id && blink) bang(Math.round(w.x) + 20, Math.round(w.y) - 30);
+      }
+      tag("POSTman", POSTMAN_AT.x, 3);
+      if (r.emergency && blink) bang(POSTMAN_AT.x + 34, 34, "#ff7a4a");
+      if (r.ringing === "store" && blink) bang(228, 204);
+      const first = r.customers[0] && folk.current.get(r.customers[0].id);
+      if (first && !first.path.length && blink) bang(first.x, first.y - 26);
+      if (r.unread && blink) bang(282, 88);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -283,9 +292,11 @@ export default function ShopRoom(props: Props) {
     const fit = () => {
       const c = canvas.current!;
       const dpr = window.devicePixelRatio || 1;
-      const k = Math.max(1, Math.floor(Math.min((el.clientWidth * dpr) / W, (el.clientHeight * dpr) / H))) / dpr;
-      c.style.width = `${W * k}px`;
-      c.style.height = `${H * k}px`;
+      const most = Math.min((el.clientWidth * dpr) / W, (el.clientHeight * dpr) / H);
+      // on a small screen a whole step would waste much of the floor
+      const k = (most >= 1 ? (most - Math.floor(most) > 0.6 && most < 2 ? most : Math.floor(most)) : most) / dpr;
+      c.style.width = `${Math.floor(W * k)}px`;
+      c.style.height = `${Math.floor(H * k)}px`;
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -293,7 +304,6 @@ export default function ShopRoom(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  const swipe = useRef<{ x: number; y: number } | null>(null);
   return (
     <div className="mapview shop-floor" ref={box}>
       <canvas
@@ -303,20 +313,18 @@ export default function ShopRoom(props: Props) {
         className="pixelated"
         role="img"
         aria-label={props.label}
-        onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
-        onPointerUp={(e) => {
-          const from = swipe.current;
-          swipe.current = null;
-          if (!from || live.current.frozen) return;
-          const dx = e.clientX - from.x, dy = e.clientY - from.y;
-          if (Math.max(Math.abs(dx), Math.abs(dy)) > 30) return step(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
-          const r = e.currentTarget.getBoundingClientRect();
-          const cx = Math.floor((((e.clientX - r.left) / r.width) * W - 4) / 32);
-          const cy = Math.floor((((e.clientY - r.top) / r.height) * H - 4) / 32);
-          // whoever is queueing is served from your side of the counter
-          const station = cy === 5 && cx >= 2 ? "customer" : stationAt(cx, cy);
-          if (station) go(station, [cx, cy]);
-          else if (walkable(cx, cy)) go(undefined, [cx, cy]);
+        onPointerDown={(e) => {
+          if (live.current.frozen) return;
+          const b = e.currentTarget.getBoundingClientRect();
+          const x = ((e.clientX - b.left) / b.width) * W, y = ((e.clientY - b.top) / b.height) * H;
+          const who = (["jimmy", "lang"] as const).find((id) => Math.abs(staff.current[id].x - x) < 14 && y > staff.current[id].y - 42 && y < staff.current[id].y + 4);
+          const someone = live.current.state.customers.some((c) => {
+            const w = folk.current.get(c.id);
+            return w && Math.abs(w.x - x) < 10 && y > w.y - 24 && y < w.y + 4;
+          });
+          const station = who ?? (someone ? "customer" : hitStation(x, y));
+          if (station) go(station);
+          else go(null, { x, y });
           sfx.click();
         }}
       />

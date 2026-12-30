@@ -1,5 +1,5 @@
-// The Lender: a shop floor, a library, an abacus, a chess board, and a queue.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// The Lender: a shop floor, its people, a library, an abacus, a chess board, and a queue.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { bookName, translate, type Pair } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
 import { joinWords } from "../game/words";
@@ -13,7 +13,8 @@ import type { Look } from "../game/cosmetics";
 import type { Settings } from "../game/settings";
 import { FESTIVAL_NAME, festivalsNow, nadirDate, type WorkerId } from "../game/nadir";
 import * as shop from "../game/shop";
-import { PROCTORED, postmanReply } from "../game/postman";
+import * as people from "../game/people";
+import { GREY, JIMMY, LANG, POSTMAN, bodyFrom } from "../pixel/folk";
 import { FARE, ask, fetchAnswer, type Flight } from "../game/pigeon";
 import type { Chess } from "../game/chess";
 import NumberBook from "../ui/NumberBook";
@@ -22,8 +23,7 @@ import UnitBook from "../ui/UnitBook";
 import Typewriter from "../ui/Typewriter";
 import Drawer, { Bitmap } from "../ui/Drawer";
 import Abacus, { ABACUS_ART } from "../ui/Abacus";
-import Postman from "../ui/Postman";
-import Counter from "../ui/Counter";
+import TalkWindow from "../ui/Talk";
 import CityMap from "../ui/CityMap";
 import ChessBoard from "../ui/ChessBoard";
 import Ledger from "../ui/Ledger";
@@ -41,7 +41,8 @@ type View =
   | null
   | { kind: "book"; op: BookId }
   | { kind: "sheet"; id: number }
-  | { kind: "library" | "typewriter" | "drawer" | "postman" | "customer" | "abacus" | "chess" | "map" | "pigeon" | "ledger" | "proctor" };
+  | { kind: "customer"; id?: number }
+  | { kind: "library" | "typewriter" | "drawer" | "postman" | "jimmy" | "lang" | "abacus" | "chess" | "map" | "pigeon" | "ledger" | "proctor" };
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
 const GLOBE = ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."];
@@ -74,20 +75,36 @@ export default function ShopScreen(props: Props) {
   const [, setVersion] = useState(0);
   const redraw = () => setVersion((v) => v + 1);
 
-  const state = useRef<(shop.Shop & { view: View; picks: { id: string; text: string }[] }) | null>(null);
+  const state = useRef<(Omit<shop.Shop, "view"> & { view: View; picks: { id: string; text: string }[] }) | null>(null);
   if (!state.current) {
     const fresh = shop.newShop(mode);
     const saved = loadRun<shop.Shop>(slotOf(mode));
     const base = saved && Array.isArray(saved.queue) && saved.mode === mode ? { ...fresh, ...saved, pages: { ...fresh.pages, ...saved.pages } } : fresh;
+    // days saved before the lenders arrived
+    base.queue = base.queue.map((c) => ({ ...c, persona: c.persona ?? "patient", channel: c.channel ?? "walkin" }));
     state.current = { ...base, view: null, picks: [] };
   }
   const s = state.current;
+  const world = s as unknown as shop.Shop;
 
   const live = useRef(props);
   live.current = props;
   const timers = useRef<number[]>([]);
   const aborts = useRef(new Set<AbortController>());
   const dead = useRef(false);
+  const focus = useRef<number | null>(null);
+  const gossip = useRef(new Map<number, shop.Customer>());
+  // panels make room for the ringing card, however tall it is
+  const ringRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const game = el.parentElement!;
+    const ro = new ResizeObserver(() => game.style.setProperty("--ring", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      game.style.removeProperty("--ring");
+    };
+  }, []);
   const [goTo, setGoTo] = useState<{ station: Station; at: number } | null>(null);
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
   const say = (en: string, zh: string) => (s.ticker = [en, zh]);
@@ -119,6 +136,7 @@ export default function ShopScreen(props: Props) {
   // ---------------------------------------------------------- views
   const open = (view: View) => {
     s.view = view;
+    s.outcome = null;
     s.picks = [];
     redraw();
   };
@@ -129,14 +147,18 @@ export default function ShopScreen(props: Props) {
     open(null);
   };
   const openBook = (op: BookId) => {
-    shop.spend(s, 10);
+    const who = people.readerOf(world, op);
+    if (who) return deny(`${people.NAMES[who][0]} is reading that book.`, `${people.NAMES[who][1]}正在看那本書。`);
     sfx.paper();
     open({ kind: "book", op });
   };
   const use = (station: Station) => {
     if (s.phase !== "open" || live.current.paused) return;
     sfx.open();
-    if (station === "map") shop.spend(s, 5);
+    if (station === "map") shop.spend(world, 5);
+    if (station === "postman" && s.minutes < s.barred && !s.emergency) return deny("The POSTman's door is shut to you for a while.", "郵差暫時不讓你進門。");
+    if (station === "postman" || station === "jimmy" || station === "lang") people.talkOf(world, station);
+    if (station === s.call?.key) s.call = null;
     if (station === "pigeon") {
       if (mode === "quirky") return deny("No pigeons in a proctored shift.", "監考班次不准放鴿子。");
       s.pigeons.forEach((p) => p.a && (p.seen = true));
@@ -144,6 +166,8 @@ export default function ShopScreen(props: Props) {
     open({ kind: station });
   };
   const walkTo = (station: Station) => {
+    // the POSTman can be rung from anywhere; tap him upstairs to go in person
+    if (station === "postman") return use(station);
     sfx.click();
     setGoTo({ station, at: performance.now() });
   };
@@ -241,24 +265,49 @@ export default function ShopScreen(props: Props) {
   };
 
   // ---------------------------------------------------------- the counter
-  const head = () => shop.present(s)[0] ?? null;
-  const resolveAnswer = (given: { text?: string; pixels?: boolean[] }, sheetId?: number) => {
-    const c = head();
-    if (!c || s.outcome) return;
+  const resolveAnswer = (c: shop.Customer, given: { text?: string; pixels?: boolean[]; paper?: boolean }, sheetId?: number) => {
+    if (s.outcome || !s.queue.some((x) => x.id === c.id)) return;
     if (sheetId !== undefined) s.sheets = s.sheets.filter((x) => x.id !== sheetId);
-    shop.answer(s, c, given);
+    shop.answer(world, c, given);
     s.marked = [];
     s.picks = [];
     (s.outcome!.good ? sfx.retrieve : sfx.deny)();
     s.ticker = s.outcome!.line;
     redraw();
   };
-  const refuse = () => {
-    const c = head();
-    if (!c || s.outcome) return;
-    shop.refuse(s, c);
+  const refuse = (c: shop.Customer) => {
+    if (s.outcome) return;
+    shop.refuse(world, c);
     sfx.tear();
     redraw();
+  };
+  const speak = (c: shop.Customer, text: string) => {
+    const heard = people.hears(c, typed(text));
+    if (heard === "answer") return resolveAnswer(c, { text: typed(text) });
+    people.push(world, `c${c.id}`, "you", [text, text]);
+    if (heard === "refuse") return refuse(c);
+    people.push(world, `c${c.id}`, "them", people.talkBack(c), people.writes(c));
+    sfx.say();
+    redraw();
+  };
+  /** Their first words, the first time you attend to them. */
+  const greet = (c: shop.Customer) => {
+    const key = `c${c.id}`;
+    if (s.talks[key]) return;
+    people.push(world, key, "them", c.preamble, c.channel === "paper");
+    people.push(world, key, "them", c.q.text, c.channel === "paper");
+  };
+  const callerAt = (id?: number) =>
+    id !== undefined ? s.queue.find((c) => c.id === id) ?? null : shop.inLine(world)[0] ?? shop.present(world).find((c) => c.channel === "phone") ?? null;
+  const answerCall = () => {
+    const call = s.call;
+    if (!call) return;
+    s.call = null;
+    sfx.open();
+    if (call.key.startsWith("c")) return open({ kind: "customer", id: Number(call.key.slice(1)) });
+    const kind = call.key as "jimmy" | "lang" | "postman";
+    people.talkOf(world, kind);
+    open({ kind });
   };
 
   // ---------------------------------------------------------- pigeons
@@ -293,39 +342,66 @@ export default function ShopScreen(props: Props) {
     s.pigeons = [...s.pigeons.slice(-3), bird];
     say("a pigeon flew off", "一隻鴿子飛走了");
     sfx.swish();
-    shop.spend(s, flight === "lender" ? 30 : 45);
+    shop.spend(world, flight === "lender" ? 30 : 45);
     redraw();
     fly(bird);
   };
 
-  // ---------------------------------------------------------- the POSTman
-  const reply = (letter: shop.Letter) => {
-    const ctl = controller();
-    const answer = mode === "quirky" ? Promise.resolve(PROCTORED) : postmanReply(canonical(letter.q), live.current.settings.lang === "zh", ctl.signal);
-    Promise.all([answer, new Promise((r) => later(() => r(null), [900, 550, 250][live.current.settings.think - 1]))])
-      .then(([a]) => {
-        if (gone(ctl)) return;
-        s.letters = s.letters.map((l) => (l.id === letter.id ? { ...l, a } : l));
-        sfx.paper();
-        redraw();
-      })
-      .catch(() => {})
-      .finally(() => aborts.current.delete(ctl));
-  };
-  const handPostman = (id: string) => {
-    const sheet = s.sheets.find((x) => String(x.id) === id);
-    if (!sheet?.text) return;
-    if (s.letters.some((l) => !l.a)) return deny("the Postman is still writing", "郵差還在寫上一封");
-    const letter: shop.Letter = { id: s.nextId++, q: sheet.text, a: null };
-    s.sheets = s.sheets.filter((x) => x !== sheet);
-    s.letters = [...s.letters.slice(-3), letter];
-    s.picks = [];
-    say("handed a sheet to the Postman", "把打字稿交給了郵差");
-    sfx.paper();
-    shop.spend(s, 10);
+  // ---------------------------------------------------------- people
+  const think = () => [900, 550, 250][live.current.settings.think - 1];
+  const typed = (text: string) => canonical(text);
+  const tellStaff = (id: people.StaffId, text: string, paper = false) => {
+    // the question you were last attending to, on the phone or at the counter
+    const asked = s.queue.find((c) => c.id === focus.current) ?? callerAt();
+    people.talkStaff(world, id, typed(text), paper, asked, (job, ctl) => {
+      aborts.current.add(ctl);
+      job.then(() => !gone(ctl) && redraw()).catch(() => {}).finally(() => aborts.current.delete(ctl));
+    }, live.current.settings.lang === "zh");
+    (paper ? sfx.paper : sfx.say)();
     redraw();
-    reply(letter);
   };
+  const tellPostman = (text: string, paper = false) => {
+    const thrown = people.talkPostman(world, typed(text), paper);
+    (paper ? sfx.paper : sfx.say)();
+    if (thrown) {
+      sfx.kickDoor();
+      s.rep = Math.max(0, s.rep - 2);
+      s.barred = s.minutes + 90;
+      say("The POSTman threw you out.", "郵差把你轟了出去。");
+      // long enough to read why
+      later(() => {
+        if (s.view?.kind !== "postman") return;
+        open(null);
+        setGoTo({ station: "customer", at: performance.now() });
+      }, 1400 + think());
+    }
+    redraw();
+  };
+  const keep = (text: string) => {
+    if (s.sheets.length >= shop.SHEETS) return deny("your backpack is full", "背包裝滿了");
+    s.sheets = [...s.sheets, { id: s.nextId++, text: text.slice(0, 80) }];
+    sfx.paper();
+    redraw();
+  };
+
+  // the shop's own life, one second at a time; it never moves the clock
+  const live1 = () => {
+    if (s.phase !== "open" || live.current.paused || document.hidden) return;
+    const before = JSON.stringify([s.call?.key, s.staff, s.emergency, s.queue.length, s.money, s.reader?.left]);
+    for (const h of people.tick(world)) {
+      if (h.say) s.ticker = h.say;
+      if (h.sound === "ring") { sfx.bell(); later(sfx.bell, 260); }
+      else if (h.sound) sfx[h.sound]();
+    }
+    // what is typed in a box must not be disturbed, but the world may move on
+    if (before !== JSON.stringify([s.call?.key, s.staff, s.emergency, s.queue.length, s.money, s.reader?.left])) redraw();
+  };
+  const liveRef = useRef(live1);
+  liveRef.current = live1;
+  useEffect(() => {
+    const t = window.setInterval(() => liveRef.current(), 1000);
+    return () => window.clearInterval(t);
+  }, []);
 
   // ---------------------------------------------------------- effects
   const invite = () => {
@@ -333,15 +409,12 @@ export default function ShopScreen(props: Props) {
     const ctl = controller();
     shop.inviteStranger(ctl.signal).catch(() => {}).finally(() => aborts.current.delete(ctl));
   };
-  const replyRef = useRef(reply);
-  replyRef.current = reply;
   const flyRef = useRef(fly);
   flyRef.current = fly;
   useEffect(() => {
     dead.current = false;
-    playMusic(mode === "easy" ? "l1" : "l2");
+    playMusic("shop");
     s.pigeons.filter((p) => !p.a).forEach((p) => flyRef.current(p));
-    s.letters.filter((l) => !l.a).forEach((l) => replyRef.current(l));
     const save = () => saver.current();
     window.addEventListener("pagehide", save);
     document.addEventListener("visibilitychange", save);
@@ -378,7 +451,7 @@ export default function ShopScreen(props: Props) {
     const back = () => {
       if (!away || document.hidden) return;
       away = false;
-      if (shop.caught(s)) {
+      if (shop.caught(world)) {
         sfx.deny();
         s.view = { kind: "proctor" };
         s.picks = [];
@@ -402,8 +475,9 @@ export default function ShopScreen(props: Props) {
   }, []);
 
   // ---------------------------------------------------------- shared pieces
-  const waiting = shop.present(s);
-  const customer = waiting[0] ?? null;
+  const waiting = shop.present(world);
+  const line = shop.inLine(world);
+  const customer = line[0] ?? null;
   const picked = s.picks.map((w) => w.id);
   const view = s.view;
   const pickedText = localize(joinWords(s.picks.map((w) => w.text)));
@@ -467,14 +541,17 @@ export default function ShopScreen(props: Props) {
       <Window title={tr("THE LIBRARY", "藏書架")} onClose={closeView} station>
         <div className="scroll grow">
           <div className="station">
-            <p className="center-text"><U text={tr("Opening a book takes 10 min.", "翻開一本書要 10 min。")} /></p>
+            <p className="center-text">{tr("A book in a lender's hands cannot be opened.", "知識行員手上的書，你打不開。")}</p>
             <div className="library">
-              {BOOKS.map((op) => (
-                <Btn silent key={op} className="tome" onClick={() => openBook(op)}>
-                  <Art rows={bookArt(op)} n={2} />
-                  <span>{op === "wiki" ? t("wiki") : bookName(lang, op)}</span>
-                </Btn>
-              ))}
+              {BOOKS.map((op) => {
+                const who = people.readerOf(world, op);
+                return (
+                  <Btn silent key={op} className={cx("tome", `spine-${op}`)} disabled={!!who} onClick={() => openBook(op)}>
+                    <Art rows={bookArt(op)} n={2} />
+                    <span>{op === "wiki" ? t("wiki") : bookName(lang, op)}{who && <small>{tr(`${people.NAMES[who][0]} has it`, `${people.NAMES[who][1]}在看`)}</small>}</span>
+                  </Btn>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -491,27 +568,86 @@ export default function ShopScreen(props: Props) {
     );
   else if (view?.kind === "drawer")
     overlay = <Drawer lang={lang} pixels={s.sketch} onChange={(p) => { s.sketch = p; redraw(); }} onTake={() => takeSheet({ pixels: s.sketch })} onClose={closeView} />;
-  else if (view?.kind === "postman")
+  else if (view?.kind === "postman" || view?.kind === "jimmy" || view?.kind === "lang") {
+    const id = view.kind;
+    const w = id === "postman" ? null : s.staff[id];
+    const tell = (text: string, paper = false) => (id === "postman" ? tellPostman(text, paper) : tellStaff(id, text, paper));
+    const moods: Pair[] = [["furious", "大怒"], ["cross", "生氣"], ["put out", "不悅"], ["steady", "平靜"], ["content", "滿意"], ["cheerful", "開心"], ["delighted", "樂壞了"]];
+    const gone = id === "postman" && s.minutes < s.barred && !s.emergency;
     overlay = (
-      <Postman lang={lang} look={props.look} letters={s.letters} papers={s.sheets.filter((x) => x.text).map((x) => ({ id: String(x.id), text: x.text! }))} picked={picked} onPick={pick} onHand={handPostman} onClose={closeView}>
-        {mode === "quirky" && <p className="card center-text">{PROCTORED[i]}</p>}
-        {recall}
-      </Postman>
+      <TalkWindow key={id} lang={lang} title={id === "postman" ? tr("UPSTAIRS", "二樓") : tr("A LENDER'S DESK", "知識行員的桌前")} name={people.NAMES[id][i]} body={id === "postman" ? POSTMAN : id === "jimmy" ? JIMMY : LANG}
+        role={<>{people.ROLES[id][i]}{w && <><br />{moods[w.mood + 3][i]} · {people.TASK_SAYS[w.task][i]}{w.book ? ` · ${w.book === "wiki" ? t("wiki") : bookName(lang, w.book)}` : ""}</>}</>}
+        talk={people.talkOf(world, id)} picked={picked} marked={localize(markedText())} sheets={s.sheets.filter((x) => x.text)} closed={gone}
+        onPick={pick} onSend={(text) => tell(text)} onKeep={keep} onClose={closeView}
+        onSheet={(sheet) => { if (!sheet.text) return; s.sheets = s.sheets.filter((x) => x.id !== sheet.id); tell(sheet.text, true); }}
+        actions={w && (
+          <div className="row center orders">
+            {([["HELP ME WITH THIS", "幫我查這題"], ["TAKE THE COUNTER", "你去看櫃台"], ["SEND A PIGEON", "放鴿子查詢"], ["PUT THE BOOK DOWN", "把書放下"]] as Pair[]).map((o) => (
+              <Btn silent key={o[0]} onClick={() => tell(i ? o[1] : o[0].charAt(0) + o[0].slice(1).toLowerCase())}>{o[i]}</Btn>
+            ))}
+          </div>
+        )}>
+        {w && mode === "easy" && <p className="fine center-text">{tr("Idle chatter may be sent to an outside service.", "閒聊內容可能傳送到外部服務。")}</p>}
+        {w && recall}
+      </TalkWindow>
     );
-  else if (view?.kind === "customer")
+  } else if (view?.kind === "customer") {
+    const done = s.outcome;
+    const c = callerAt(view.id);
+    const key = `c${done?.id ?? c?.id}`;
+    if (c && !done) {
+      greet(c);
+      focus.current = c.id;
+    }
+    const talk = s.talks[key] ?? null;
+    const phone = c?.channel === "phone";
+    const shown = talk ? [talk.prev?.text[0], talk.cur?.text[0]] : [];
+    const price = (f: Flight) => (s.workers.includes("keeper") ? Math.ceil(FARE[f] / 2) : FARE[f]);
+    const last = done ? gossip.current.get(done.id!) : null;
+    const who = c && (!done || c.id === done.id) ? c : last;
+    if (c) gossip.current.set(c.id, c);
     overlay = (
-      <Counter lang={lang} customer={customer} outcome={s.outcome} sheets={s.sheets} picked={picked} marked={localize(markedText())} money={s.money} pigeons={mode === "easy"} keeper={s.workers.includes("keeper")} hint={hint} onPick={pick}
-        onHand={(sheet) => resolveAnswer(sheet, sheet.id)} onSay={() => resolveAnswer({ text: markedText() })} onRefuse={refuse}
-        onPigeon={(f) => customer && sendPigeon(f, customer.q.text[i], customer.q)}
-        onNext={() => { s.outcome = null; sfx.paper(); open(null); invite(); }} onClose={closeView}>
-        {!s.outcome && s.pigeons.filter((p) => p.source && customer && p.source.text[0] === customer.q.text[0]).map((p) => (
-          <article className="card" key={p.id}>
-            {p.a ? <Words keepYears text={p.a[i]} id={`pigeon${p.id}-${i}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
-          </article>
-        ))}
-        {!s.outcome && recall}
-      </Counter>
+      <TalkWindow key={key} lang={lang} title={phone && !done ? tr("THE TELEPHONE", "電話") : tr("THE COUNTER", "櫃台")} name={who ? who.name[i] : tr("THE COUNTER", "櫃台")}
+        role={who ? <U text={`${tr("offers", "出價")} N$ ${who.q.price}`} /> : ""} body={who ? (who.kind === "grey" ? GREY : bodyFrom(who.id)) : null} look={who?.look}
+        talk={talk} picked={picked} marked={localize(markedText())} sheets={phone ? [] : s.sheets} closed={!!done || !c}
+        ticket={c && !done && !shown.includes(c.q.text[0]) ? (
+          <article className="card ticket"><p className="line-who">{tr("THEY ASKED", "所問")}</p><Words prose text={c.q.text[i]} id={`ask${c.id}-${i}`} picked={picked} onPick={pick} /></article>
+        ) : null}
+        onPick={pick} onKeep={keep} onClose={closeView}
+        onSend={(text) => c && speak(c, text)}
+        onSheet={(sheet) => c && resolveAnswer(c, sheet.pixels ? { pixels: sheet.pixels, paper: true } : { text: sheet.text, paper: true }, sheet.id)}
+        actions={c && (
+          <div className="row center orders">
+            <Btn silent onClick={() => refuse(c)}>{tr("REFUSE", "拒絕")}</Btn>
+            {mode === "easy" && (["lender", "state"] as Flight[]).map((f) => (
+              <Btn silent key={f} onClick={() => sendPigeon(f, c.q.text[i], c.q)}><U text={`${f === "lender" ? tr("PIGEON: LENDER", "鴿：同行") : tr("PIGEON: CITY-STATE", "鴿：外邦城")} N$ ${price(f)}`} /></Btn>
+            ))}
+            {people.STAFF_IDS.map((id) => <Btn silent key={id} onClick={() => use(id)}>{tr(`ASK ${people.NAMES[id][0].toUpperCase()}`, `請教${people.NAMES[id][1]}`)}</Btn>)}
+          </div>
+        )}>
+        {done ? (
+          <>
+            <div className={cx("card center-text verdict", done.good ? "good" : "bad")} role="status"><p><U text={done.earned > 0 ? `+ N$ ${done.earned}` : done.good ? tr("Settled.", "了結。") : tr("No payment.", "分文未收。")} /></p></div>
+            <div className="row center">
+              <Btn big autoFocus onClick={() => { const again = !!c && c.id === done.id; s.outcome = null; sfx.paper(); if (again) redraw(); else open(null); invite(); }}>{tr("CARRY ON", "繼續")}</Btn>
+            </div>
+          </>
+        ) : !c ? (
+          <p className="card center-text">{tr("Nobody is waiting just now.", "現在沒有人在排隊。")}</p>
+        ) : (
+          <>
+            {hint && <p className="card center-text">{tr("Archivist: try the ", "檔案員：查查")}{hint}</p>}
+            {s.pigeons.filter((p) => p.source && p.source.text[0] === c.q.text[0]).map((p) => (
+              <article className="card" key={p.id}>
+                {p.a ? <Words keepYears text={p.a[i]} id={`pigeon${p.id}-${i}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
+              </article>
+            ))}
+            {recall}
+          </>
+        )}
+      </TalkWindow>
     );
+  }
   else if (view?.kind === "abacus")
     overlay = (
       <Abacus lang={lang} beads={s.abacus} picked={picked} onPick={pick} onClose={closeView} onChange={(beads) => { s.abacus = beads; s.picks = s.picks.filter((w) => !w.id.startsWith("abacus")); redraw(); }}>
@@ -590,8 +726,8 @@ export default function ShopScreen(props: Props) {
   const showLedger = (s.phase === "evening" && !(view?.kind === "customer" && s.outcome) && view?.kind !== "proctor") || view?.kind === "ledger";
   if (showLedger)
     overlay = (
-      <Ledger lang={lang} shop={s} onHire={(id: WorkerId) => { shop.hire(s, id); sfx.equip(); redraw(); }}
-        onNext={() => { shop.nextDay(s); sfx.splash(); open(null); }}
+      <Ledger lang={lang} shop={world} onHire={(id: WorkerId) => { shop.hire(world, id); sfx.equip(); redraw(); }}
+        onNext={() => { shop.nextDay(world); sfx.splash(); open(null); }}
         onClose={s.phase === "evening" ? props.onMenu : closeView} />
     );
 
@@ -603,6 +739,8 @@ export default function ShopScreen(props: Props) {
     ["abacus", ["ABACUS", "算盤"], <Art rows={ABACUS_ART} />],
     ["map", ["CITY MAP", "城市地圖"], <Icon name="home" />],
     ["chess", ["CHESS", "西洋棋"], <Icon name="hat" />],
+    ["jimmy", ["MR. JIMMY", "吉米先生"], <Icon name="hat" />],
+    ["lang", ["MS. LANG", "郎女士"], <Icon name="hat" />],
     ["postman", ["POSTMAN", "郵差"], <Icon name="key" />],
     ...(mode === "easy" ? [["pigeon", ["PIGEONS", "信鴿"], <Icon name="pigeon" />] as [Station, Pair, ReactNode]] : []),
     ["ledger", ["LEDGER", "帳簿"], <Icon name="gear" />],
@@ -610,6 +748,28 @@ export default function ShopScreen(props: Props) {
   const unread = s.pigeons.some((p) => p.a && !p.seen);
   const festivals = festivalsNow(s.day);
   const next = s.queue.find((c) => c.arrive > s.minutes);
+  const free = !line.length && !waiting.some((c) => c.channel === "phone");
+  const roomState = {
+    customers: line.map((c) => ({ id: c.id, look: c.look, grey: c.kind === "grey", paper: c.channel === "paper" })),
+    staff: {
+      jimmy: { task: s.staff.jimmy.task, job: !!s.staff.jimmy.job, mood: s.staff.jimmy.mood, book: s.staff.jimmy.book },
+      lang: { task: s.staff.lang.task, job: !!s.staff.lang.job, mood: s.staff.lang.mood, book: s.staff.lang.book },
+    },
+    reader: s.reader,
+    unread,
+    night: (s.minutes - shop.OPEN) / (shop.CLOSE - shop.OPEN),
+    look: props.look,
+    pigeons: shop.PIGEONS - s.pigeons.filter((p) => !p.a).length,
+    emergency: s.emergency ? { kind: s.emergency.kind, grow: 1 - s.emergency.left / 75 } : null,
+    ringing: s.call ? (s.call.from as "jimmy" | "lang" | "store") : null,
+    names: { jimmy: people.NAMES.jimmy[i], lang: people.NAMES.lang[i] },
+  };
+  const openCustomer = (c: shop.Customer) => {
+    if (c.channel === "jimmy" || c.channel === "lang") return use(c.channel);
+    sfx.open();
+    if (s.call?.key === `c${c.id}`) s.call = null;
+    open({ kind: "customer", id: c.id });
+  };
 
   return (
     <PickedText.Provider value={Object.fromEntries(s.picks.map((w) => [w.id, w.text]))}>
@@ -630,12 +790,12 @@ export default function ShopScreen(props: Props) {
         <div className="board">
           <main className="stage">
             <ShopRoom
-              label={tr("Your Lender: library, counter, desks, chess board and abacus", "你的知識行：藏書架、櫃台、書桌、棋盤和算盤")}
+              label={tr("Your Lender: walk about with the arrow keys or tap. Library, counter, desks, Mr. Jimmy, Ms. Lang and the POSTman upstairs.", "你的知識行：用方向鍵或點按走動。藏書架、櫃台、書桌、吉米先生、郎女士，以及樓上的郵差。")}
               speed={props.settings.walk}
               frozen={!!view || s.phase !== "open" || props.paused}
               goTo={goTo}
               onUse={use}
-              state={{ customers: waiting.map((c) => ({ look: c.look, grey: c.kind === "grey" })), unread, night: (s.minutes - shop.OPEN) / (shop.CLOSE - shop.OPEN), look: props.look }}
+              state={roomState}
             />
             {ticker}
             {memory}
@@ -647,16 +807,16 @@ export default function ShopScreen(props: Props) {
                 <span>{tr("QUEUE", "排隊")} {waiting.length}</span>
                 <span><U text={`${tr("name", "名望")} ${s.rep}`} /></span>
               </p>
-              {waiting.map((c, n) => (
-                <p className="row" key={c.id}>
-                  <span>{c.name[i]}</span>
-                  <span className={cx(n > 0 && c.leave - s.minutes <= 45 && "hurry")}>{n ? `${tr("till", "等到")} ${shop.clock(c.leave)}` : <U text={`N$ ${c.q.price}`} />}</span>
-                </p>
+              {waiting.map((c) => (
+                <button type="button" className={cx("row", "caller")} key={c.id} onClick={() => openCustomer(c)}>
+                  <span>{c.name[i]}<small>{c.channel === "phone" ? tr("on the telephone", "來電中") : c.channel === "paper" ? tr("left a slip", "遞了字條") : c.channel === "jimmy" || c.channel === "lang" ? tr(`calling ${people.NAMES[c.channel][0]}`, `打給${people.NAMES[c.channel][1]}`) : c === customer ? tr("at the counter", "在櫃台") : tr("waiting", "排隊中")}</small></span>
+                  <span className={cx(c !== customer && c.leave - s.minutes <= 45 && "hurry")}>{c === customer ? <U text={`N$ ${c.q.price}`} /> : `${tr("till", "等到")} ${shop.clock(c.leave)}`}</span>
+                </button>
               ))}
               {!waiting.length && <p className="center-text">{next ? tr("The shop is quiet.", "店裡很安靜。") : tr("That is everyone for today.", "今天的客人都走了。")}</p>}
               <div className="row center">
-                {!waiting.length && next && <Btn onClick={() => { shop.waitForNext(s); sfx.bell(); redraw(); }}>{tr("WAIT", "等一等")}</Btn>}
-                <Btn silent onClick={() => { shop.closeShop(s); sfx.paper(); open(null); }}>{tr("CLOSE SHOP", "打烊")}</Btn>
+                {free && next && <Btn onClick={() => { shop.waitForNext(world); sfx.bell(); redraw(); }}>{tr("WAIT", "等一等")}</Btn>}
+                <Btn silent onClick={() => { shop.closeShop(world); sfx.paper(); open(null); }}>{tr("CLOSE SHOP", "打烊")}</Btn>
               </div>
             </section>
             <nav className="stations" aria-label={tr("Stations", "店內設施")}>
@@ -684,6 +844,15 @@ export default function ShopScreen(props: Props) {
           </aside>
         </div>
         {overlay}
+        {s.phase === "open" && s.call && !(view && "kind" in view && (view.kind === s.call.key || (view.kind === "customer" && `c${view.id}` === s.call.key))) && (
+          <div className="ring" role="alert" ref={ringRef}>
+            <p><U text={s.call.line[i]} /></p>
+            <span className="row center">
+              <Btn silent onClick={answerCall}>{tr("ANSWER", "接聽")}</Btn>
+              <Btn silent onClick={() => { s.call = null; sfx.click(); redraw(); }}>{tr("LATER", "稍後")}</Btn>
+            </span>
+          </div>
+        )}
         {s.phase === "morning" && (
           <div className="end">
             <Fit className="fill">

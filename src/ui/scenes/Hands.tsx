@@ -37,8 +37,8 @@ const black = toPath({ ...big, d: big.d.map((v) => (v === 2 ? 1 : 0)) });
 
 const Hand = ({ side }: { side: "left" | "right" }) => (
   <svg className={`hand ${side}`} viewBox={`0 0 ${big.w} ${big.h}`} shapeRendering="crispEdges" aria-hidden>
-    <path fill="#bfefff" d={white} />
-    <path fill="#1b1041" d={black} />
+    <path fill="#e6b48a" d={white} />
+    <path fill="#4a2a1a" d={black} />
   </svg>
 );
 export default function Hands() {

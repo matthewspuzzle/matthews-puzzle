@@ -690,9 +690,6 @@ input, textarea { caret-color: transparent !important; }
    I'm Feeling Lucky: neon Nadir. The shapes above are unchanged;
    these rules give them colour and lay out the shop.
    ============================================================ */
-:root { --bg: #0b0620; --fg: #e9f6ff; --ibg: #35f0ff; --ifg: #0b0620; --neon: #35f0ff; --hot: #ff4fd8; --sun: #ffe45e; --ok: #8dff6a; --page: #ead9ac; --ink: #24160a; }
-html, body { background: #0b0620; }
-.root.negative { --bg: #f3efff; --fg: #1b0f45; --ibg: #1b0f45; --ifg: #f3efff; --neon: #5a2bd6; --hot: #b0127e; --sun: #8a5a00; --ok: #11703a; --page: #05030f; --ink: #f3efff; }
 /* the art is in colour now, so swapping colours no longer flips it */
 .negative canvas, .negative .hand, .negative .held-tool { filter: none; }
 .negative .stage-floor canvas, .negative .mirror canvas { filter: invert(); }
@@ -772,7 +769,7 @@ h2, h3, .banner, .nameplate > p:first-child { color: var(--sun); }
 .sq.from { background: #8a7410; }
 .sq.can { box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--ok); }
 .sq.white { color: #fff; }
-.sq.black { color: #ff4fd8; filter: drop-shadow(var(--u) var(--u) #05030f); }
+.sq.black { color: #1f130c; }
 
 @media (max-height: 520px) {
   .wide .stage .shop-floor { flex-basis: calc(var(--u) * 110); }
@@ -783,3 +780,98 @@ h2, h3, .banner, .nameplate > p:first-child { color: var(--sun); }
 .game.stack .board { overflow-y: auto; overflow-x: hidden; }
 .game.stack .stage { flex: none; }
 .game.wide .stage { overflow-y: auto; }
+
+/* ---------- the world's own colours: walnut, brass, cream paper, green lamps ---------- */
+:root { --bg: #241a13; --fg: #f4ead5; --ibg: #e8c27a; --ifg: #241a13; --neon: #b98d4a; --hot: #a5452f; --sun: #eec374; --ok: #9fc07c; --page: #ecdcb4; --ink: #2a1c10; }
+html, body { background: #241a13; }
+.root.negative { --bg: #f4ecda; --fg: #2a1c10; --ibg: #2a1c10; --ifg: #f4ecda; --neon: #7a5524; --hot: #8c2f1d; --sun: #7a5200; --ok: #2f6a3a; --page: #241a13; --ink: #f4ecda; }
+.sky-caption { color: #c9b48a; }
+.window { background-image: repeating-linear-gradient(0deg, #00000000 0 calc(var(--u) * 11), #00000018 0 calc(var(--u) * 12)); }
+.card.queue, .talk-who { background: #3a2a1e; }
+.negative .card.queue, .negative .talk-who { background: #e8dcc0; }
+
+/* a bound book: leather boards, gilt line, cream leaves and a gutter */
+.book { border-color: #5a2c1c; border-width: calc(var(--u) * 4);
+  background-image: linear-gradient(90deg, transparent 0 46%, #7a552018 46% 48%, #7a552034 48% 49.5%, #4a2f1055 49.5% 50.5%, #7a552034 50.5% 52%, #7a552018 52% 54%, transparent 54%),
+    repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 3), #8a6a2a0d 0 calc(var(--u) * 4));
+  box-shadow: inset 0 0 0 var(--u) #c9a152, 0 0 0 var(--u) #2a130b, calc(var(--u) * -4) calc(var(--u) * 4) 0 calc(var(--u) * -2) #e3d2a6, calc(var(--u) * -4) calc(var(--u) * 4) #5a2c1c, calc(var(--u) * 4) calc(var(--u) * 4) 0 calc(var(--u) * -2) #e3d2a6, calc(var(--u) * 4) calc(var(--u) * 4) #5a2c1c; }
+.library .tome.px-btn { --bg: #6e2a26; --fg: #f6e6c2; background-color: var(--bg); box-shadow: inset calc(var(--u) * 4) 0 #00000040, inset calc(var(--u) * 6) 0 #d9b365, 0 0 0 var(--u) #1c100a, 0 calc(var(--u) * 3) #e8dab0; }
+.library .tome.spine-sub.px-btn { --bg: #254b3c; }
+.library .tome.spine-mul.px-btn { --bg: #22385a; }
+.library .tome.spine-div.px-btn { --bg: #7a5524; }
+.library .tome.spine-units.px-btn { --bg: #4b3553; }
+.library .tome.spine-bases.px-btn { --bg: #2c525b; }
+.library .tome.spine-formats.px-btn { --bg: #8a3a26; }
+.library .tome.spine-wiki.px-btn { --bg: #54331c; }
+.library .tome.px-btn:disabled { filter: saturate(0.4) brightness(0.65); }
+.tome small { text-wrap: balance; }
+
+/* a wooden abacus: brass rods, rosewood beads, two of ivory */
+.abacus { --fg: #5a3018; --bg: #d8c292; border-color: #6a3d20; color: #2a1c10; background: repeating-linear-gradient(90deg, #d8c292 0 calc(var(--u) * 13), #cfb884 0 calc(var(--u) * 14));
+  box-shadow: inset 0 0 0 var(--u) #c9a152, 0 0 0 var(--u) #2a140a, 0 calc(var(--u) * 5) #3a2112; }
+.abacus .ab-divider { background-color: #6a3d20; }
+.abacus .bead { background: linear-gradient(135deg, #a5563a 0 25%, #6e2b1c 25% 70%, #45170e 70%); box-shadow: 0 0 0 var(--u) #2a0f08; }
+.abacus .bead.mid { background: linear-gradient(135deg, #fffaf0 0 25%, #e8dcbc 25% 70%, #bfae84 70%); box-shadow: 0 0 0 var(--u) #5a4a2a; }
+
+/* a boxwood and walnut board with ivory and ebony pieces */
+.chess { border: calc(var(--u) * 4) solid #5a3018; box-shadow: 0 0 0 var(--u) #c9a152, 0 calc(var(--u) * 5) #2a170c; }
+.chess .sq.light { background: repeating-linear-gradient(0deg, #e3c790 0 calc(var(--u) * 3), #dcbd82 0 calc(var(--u) * 4)); }
+.chess .sq.dark { background: repeating-linear-gradient(0deg, #8a5a32 0 calc(var(--u) * 3), #7d502c 0 calc(var(--u) * 4)); }
+.chess .sq.white { color: #fff8e6; }
+.chess .sq.black { color: #1f130c; filter: none; }
+.chess .sq.white .art { filter: drop-shadow(var(--u) 0 #4a2f1a) drop-shadow(calc(var(--u) * -1) 0 #4a2f1a) drop-shadow(0 var(--u) #4a2f1a); }
+.chess .sq.last { box-shadow: inset 0 0 0 var(--u) #eec374; }
+.chess .sq.from, .chess .sq.can { box-shadow: inset 0 0 0 calc(var(--u) * 2) #2f7d54; }
+
+/* ---------- conversations: the card before, and the card now laid over it ---------- */
+.window.wide.talk-window { width: min(100%, calc(var(--u) * 540)); height: min(100%, calc(var(--u) * 560)); }
+.talk { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; overflow-x: hidden; }
+.talk-who { flex: 1 0 calc(var(--u) * 140); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 7); min-width: 0; }
+.talk-who .card { align-self: stretch; }
+.talk-main { flex: 1000 1 calc(var(--u) * 250); min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); padding: calc(var(--u) * 7); }
+.portrait { width: calc(var(--u) * 72); height: calc(var(--u) * 72); flex: none; }
+.stack .portrait, .tight .portrait { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
+.deck { display: flex; flex-direction: column; min-width: 0; }
+.card.line { position: relative; --bg: #f1e4c4; --fg: #2a1c10; --ibg: #2a1c10; --ifg: #f1e4c4; background: var(--bg); color: var(--fg); border-color: #8a6a3a; box-shadow: calc(var(--u) * 2) calc(var(--u) * 3) 0 #00000066; min-width: 0; }
+.card.line.you { --bg: #c9d6c4; }
+.card.line.paper { background: repeating-linear-gradient(0deg, #fbf6e6 0 calc(var(--u) * 15), #a9bccb 0 calc(var(--u) * 16)); --bg: #fbf6e6; }
+.card.line.before { z-index: 0; margin-right: calc(var(--u) * 10); filter: brightness(0.72); }
+.card.line.now { z-index: 1; margin-left: calc(var(--u) * 10); margin-top: calc(var(--u) * -3); padding-top: calc(var(--u) * 5); animation: deal 160ms steps(4) both; }
+.card.line:only-child { margin: 0; }
+.line-who { font-size: calc(var(--u) * 12); opacity: 0.75; }
+.card.line .words.prose { row-gap: calc(var(--u) * 2); }
+@keyframes deal { from { translate: calc(var(--u) * 12) calc(var(--u) * -8); } to { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .card.line.now { animation: none; } }
+.composer { display: flex; flex-direction: column; gap: calc(var(--u) * 5); min-width: 0; }
+.chat-box { border: var(--u) solid var(--neon); background: #17100b; padding: calc(var(--u) * 3) calc(var(--u) * 5); margin: 0 var(--u); }
+.negative .chat-box { background: #fffaf0; }
+.chat-box:focus-within { border-color: var(--sun); box-shadow: 0 0 0 var(--u) var(--sun); }
+.chat-box textarea { width: 100%; resize: none; overflow: hidden; padding: 0 calc(var(--u) * 5) 0 0; margin: 0; user-select: text; -webkit-user-select: text; cursor: text; }
+.chat-box textarea:focus-visible { outline: none; }
+.chat-box .type-shown { color: var(--fg); }
+.hand-over { display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+.hand-over .paper .px-btn { background-color: var(--page); }
+.orders { gap: calc(var(--u) * 3); }
+.fine { opacity: 0.6; }
+
+/* someone wants you */
+.ring { position: fixed; z-index: 25; left: 50%; translate: -50%; bottom: calc(env(safe-area-inset-bottom) + var(--u) * 3); width: min(100% - var(--u) * 8, calc(var(--u) * 340));
+  display: flex; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 6); background: #3a2416; color: var(--fg); --bg: #3a2416; border: var(--u) solid var(--sun); box-shadow: 0 0 0 var(--u) #000, 0 calc(var(--u) * -3) #00000055; text-align: center; }
+.negative .ring { background: #f4ecda; --bg: #f4ecda; }
+.game:has(> .ring) .veil, .game:has(> .ring) .book-veil { padding-bottom: calc(var(--ring, 0px) + var(--u) * 8); }
+.game:has(> .ring) .board { padding-bottom: calc(var(--ring, 0px) + var(--u) * 6); }
+
+.queue .caller { display: flex; width: 100%; align-items: flex-start; text-align: left; }
+.queue .caller > :last-child { text-align: right; }
+.queue .caller small { opacity: 0.7; }
+.queue .caller:hover > :first-child { text-decoration: underline; text-decoration-thickness: var(--u); }
+.now-playing { display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+.now-playing .row { flex-wrap: nowrap; }
+.now-playing .wrap { flex: 1; }
+.abacus h3 { color: #5a3018; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .talk-who { flex: 0 0 calc(var(--u) * 100); padding: calc(var(--u) * 4); gap: calc(var(--u) * 3); }
+  .talk-main { flex: 1 1 0; padding: calc(var(--u) * 4); gap: calc(var(--u) * 5); }
+  .talk { flex-wrap: nowrap; align-items: stretch; }
+  .talk-who .portrait { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
+}

@@ -1,6 +1,7 @@
 // Setup, shared by the title screen and the levels.
 import { translate } from "../game/i18n";
-import { sfx } from "../game/audio";
+import { nowPlaying, onTrack, sfx, skipTrack } from "../game/audio";
+import { useEffect, useState } from "react";
 import type { Settings } from "../game/settings";
 import { Btn, Slider, Window } from "./kit";
 import LocationSetting from "./LocationSetting";
@@ -11,6 +12,8 @@ type Props = { settings: Settings; onChange: (s: Partial<Settings>) => void; onC
 export function Setup({ settings, onChange, onClose, status, onRetry }: Props) {
   const lang = settings.lang;
   const t = (k: string) => translate(lang, k);
+  const [track, setTrack] = useState(nowPlaying);
+  useEffect(() => onTrack(() => setTrack(nowPlaying())), []);
   const toggle = (label: string, value: boolean, set: (v: boolean) => void) => (
     <div className="row">
       <span>{label}</span>
@@ -38,6 +41,14 @@ export function Setup({ settings, onChange, onClose, status, onRetry }: Props) {
           <div className="row"><span>{t("volume")}</span><Slider label={t("volume")} value={settings.volume} onChange={(volume) => onChange({ volume })} /></div>
           {toggle(t("music"), settings.music, (music) => onChange({ music }))}
           <div className="row"><span>{t("musicVolume")}</span><Slider label={t("musicVolume")} value={settings.musicVolume} onChange={(musicVolume) => onChange({ musicVolume })} /></div>
+        <div className="now-playing">
+          <p className="center-text">{lang === "zh" ? "正在播放" : "NOW PLAYING"} {track.n}/{track.of}</p>
+          <div className="row">
+            <Btn silent mini aria-label={lang === "zh" ? "上一首" : "Previous track"} onClick={() => { sfx.down(); skipTrack(-1); }}>&lt;</Btn>
+            <p className="wrap center-text">{track.title}<small>{track.by}</small></p>
+            <Btn silent mini aria-label={lang === "zh" ? "下一首" : "Next track"} onClick={() => { sfx.up(); skipTrack(1); }}>&gt;</Btn>
+          </div>
+        </div>
           {stepper(t("walkSpeed"), settings.walk, (walk) => onChange({ walk }))}
           {stepper(t("thinkSpeed"), settings.think, (think) => onChange({ think }))}
           {toggle(t("invert"), settings.invert, (invert) => onChange({ invert }))}

@@ -6,7 +6,7 @@ Nadir never sleeps. Lenders should.|納迪爾不眠，老闆要睡。
 Exact change from grey coats.|灰大衣付錢不找零。
 Unit or it didn't happen.|沒寫單位就不算數。
 One block is one hundred metres.|一格就是一百公尺。
-The POSTman has your back.|郵差罩著你。
+Ms. Lang has your bookmark.|郎女士幫你夾好書籤了。
 Pigeons: cheaper than being wrong.|放鴿子比答錯便宜。
 Not every answer is for sale.|不是每個答案都能賣。
 Rent is due at six.|六點要交房租。
