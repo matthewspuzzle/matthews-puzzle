@@ -107,6 +107,27 @@ const EXTRA: Record<string, Pair> = {
   down: ["down", "下"],
   left: ["left", "左"],
   right: ["right", "右"],
+  unitsBook: ["Standard Units Book", "標準單位之書"],
+  fromUnit: ["FROM UNIT", "原單位"],
+  toUnit: ["TO UNIT", "換算單位"],
+  unitKinds: ["all quantities", "全部物理量"],
+  needMark: ["mark 1 number first", "請先標記 1 個數字"],
+  unitNumber: ["NUMBER", "數字"],
+  basesBook: ["Standard Number Bases Book", "標準進位制之書"],
+  formatsBook: ["Standard Number Formats Book", "標準記數格式之書"],
+  fromBase: ["FROM BASE", "原進位"],
+  toBase: ["TO BASE", "換算進位"],
+  numberFormat: ["FORMAT", "格式"],
+  baseName: ["Base {0}", "{0} 進位"],
+  baseDigits: ["digits 0–9, A–Z, a–z, +, /", "數字依序為 0–9、A–Z、a–z、+、/"],
+  noUnary: ["no tally form", "無法以一進位表示"],
+  tooLong: ["too long to tally", "計數符號過長"],
+  plainNumber: ["number", "數字"],
+  engineering: ["Engineering", "工程記數法"],
+  scientific: ["Scientific", "科學記數法"],
+  roman: ["Roman", "羅馬數字"],
+  abbreviated: ["Abbreviated", "縮寫記數法"],
+  percentage: ["Percentage", "百分比"],
 };
 
 const SPRITES_EXTRA = data.sprites as Record<Lang, Record<string, string>>;
@@ -118,4 +139,4 @@ export function translate(lang: Lang, key: string, ...args: (string | number)[])
 }
 
 export const spriteName = (lang: Lang, name: string) => SPRITES_EXTRA[lang][name] ?? name;
-export const bookName = (lang: Lang, op: string) => (data.books as Record<Lang, Record<string, string>>)[lang][op];
+export const bookName = (lang: Lang, op: string): string => (data.books as Record<Lang, Record<string, string>>)[lang][op] ?? translate(lang, `${op}Book`);

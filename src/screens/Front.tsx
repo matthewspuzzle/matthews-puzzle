@@ -1,12 +1,17 @@
 // Title, character customisation and level splash screens.
+import { Sym } from "../ui/Units";
 import { useEffect, useState } from "react";
 import { SPLASH, nextSplash } from "../game/splash";
 import { SKY_NAME, type Weather } from "../game/weather";
 import Fit from "../ui/Fit";
 import Backdrop from "../ui/Backdrop";
+import Skyline from "../ui/Skyline";
+import Flock from "../ui/Flock";
+import PixelText from "../ui/PixelText";
 import { translate, type Lang } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
 import { LEVELS } from "../game/levels";
+import { localize } from "../game/locale";
 import { WARDROBE, type Look, type Slot } from "../game/cosmetics";
 import type { Dir } from "../game/render";
 import { Btn, CharacterView, Icon } from "../ui/kit";
@@ -19,6 +24,9 @@ type TitleProps = {
   resume: number | null;
   weather: Weather | null;
   where: string;
+  /** Coordinates of the weather place, for its skyline. */
+  spot: { lat: number; lon: number } | null;
+  negative: boolean;
   onStart: (level: number) => void;
   onNew: () => void;
   onCustomize: () => void;
@@ -35,7 +43,7 @@ function SplashLine({ lang }: { lang: Lang }) {
   }, [line]);
   return (
     <button type="button" className="splash-line" title={translate(lang, "splashNext")} onClick={() => { sfx.click(); setLine(nextSplash(line)); }}>
-      <span key={line}>{SPLASH[line][lang === "zh" ? 1 : 0]}</span>
+      <span key={line}>{localize(SPLASH[line][lang === "zh" ? 1 : 0], true)}</span>
     </button>
   );
 }
@@ -47,12 +55,14 @@ export function Title(p: TitleProps) {
   const resume = p.resume !== null;
   return (
     <div className="front-stage">
+      {p.spot && <Skyline lat={p.spot.lat} lon={p.spot.lon} sky={p.weather?.sky ?? null} negative={p.negative} />}
       {p.weather && <Backdrop weather={p.weather} />}
+      <Flock />
       <div className="front">
         <Fit className="fill">
         <div className="front-inner title-screen">
           <div className="title-head">
-            <h1 className="logo">{t("title")}</h1>
+            <h1 className="logo"><PixelText text={t("title")} shadow /></h1>
             <SplashLine lang={p.lang} />
             <div className="stage-floor">
               <CharacterView look={p.look} walking n={4} dir="down" />
@@ -84,7 +94,7 @@ export function Title(p: TitleProps) {
       </div>
       {p.weather && (
         <p className="sky-caption">
-          {p.where}{p.lang === "zh" ? "：" : ": "}{SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]}{p.lang === "zh" ? "，" : ", "}{p.weather.temp}°C
+          {p.where}{p.lang === "zh" ? "：" : ": "}{SKY_NAME[p.weather.sky][p.lang === "zh" ? 1 : 0]}{p.lang === "zh" ? "，" : ", "}{localize(String(p.weather.temp))}<Sym>°C</Sym>
         </p>
       )}
     </div>
@@ -108,7 +118,7 @@ export function Customize({ lang, look, onChange, onDone }: { lang: Lang; look: 
     <div className="front">
       <Fit className="fill">
       <div className="front-inner">
-        <h1 className="big-text">{t("customize")}</h1>
+        <h1 className="big-text"><PixelText text={t("customize")} /></h1>
         <div className="wardrobe">
           <div className="mirror">
             <CharacterView look={look} dir={TURNS[turn]} walking={walking} n={6} />
@@ -167,17 +177,17 @@ export function Splash({ lang, look, index, cleared, onEnter, onTitle }: SplashP
         {cleared && (
           <div className="cleared">
             <p className="banner">{t("levelClear")}</p>
-            <p>{t("score", cleared.turns, cleared.steps)}</p>
+            <p>{localize(t("score", cleared.turns, cleared.steps))}</p>
           </div>
         )}
         {level ? (
           <div className="title-card">
-            <p>{t("level", level.id)}</p>
-            <h1 className="big-text">{level.name[lang === "zh" ? 1 : 0]}</h1>
+            <p>{localize(t("level", level.id))}</p>
+            <h1 className="big-text"><PixelText text={level.name[lang === "zh" ? 1 : 0]} /></h1>
           </div>
         ) : (
           <div className="title-card">
-            <h1 className="big-text">{t("complete")}</h1>
+            <h1 className="big-text"><PixelText text={t("complete")} /></h1>
             <p>{t("completeText")}</p>
           </div>
         )}

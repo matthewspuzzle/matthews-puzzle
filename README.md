@@ -33,7 +33,8 @@ src/App.tsx    screens
 src/screens/   title and level
 src/ui/        books, executor, stations, menus
 src/game/      levels, rendering, words, text, audio
-src/assets/    Fusion Pixel Font (OFL 1.1)
+src/assets/    Fusion Pixel Font (OFL 1.1) and the bold face derived from it
+scripts/       builds the bold face
 ```
 
 ## License

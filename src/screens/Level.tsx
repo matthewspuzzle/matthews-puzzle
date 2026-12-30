@@ -6,6 +6,10 @@ import { clearRun, loadRun, saveRun } from "../game/run";
 import { GAME_OVER_ART } from "../game/gameover";
 import { playMusic, sfx, type Track } from "../game/audio";
 import { joinWords } from "../game/words";
+import { canonical, localize } from "../game/locale";
+import { fromBase, type Ratio } from "../game/notation";
+import { unmark } from "../game/mark";
+import NumberBook, { newBasesPage, newFormatsPage } from "../ui/NumberBook";
 import { MIND_LIMIT, OPS, abs, compute, format, parse, type Op } from "../game/num";
 import { LEVELS, same, passage, type Cell } from "../game/levels";
 import { DELTA, DROP_MARKS, drawScene, mapSize, type Dir } from "../game/render";
@@ -13,11 +17,18 @@ import { ask } from "../game/pigeon";
 import type { Look } from "../game/cosmetics";
 import type { Settings } from "../game/settings";
 import Fit from "../ui/Fit";
+import Hands from "../ui/scenes/Hands";
+import Loft from "../ui/scenes/Loft";
+import DoorArt from "../ui/scenes/DoorArt";
+import Clip from "../ui/Clip";
+import PixelText from "../ui/PixelText";
 import Executor, { type Step } from "../ui/Executor";
 import Book, { WikiBook, newPage, type PageState } from "../ui/Book";
+import UnitBook, { newUnitPage } from "../ui/UnitBook";
 import Typewriter from "../ui/Typewriter";
 import Drawer, { Bitmap, DrawerView, blankSheet } from "../ui/Drawer";
 import { Art, Btn, Icon, PickedText, Window, Words, cx } from "../ui/kit";
+import { U } from "../ui/Units";
 import Abacus, { ABACUS_ART, blankAbacus } from "../ui/Abacus";
 import Postman, { type Letter } from "../ui/Postman";
 import { fromModel, fromNotes } from "../game/postman";
@@ -32,18 +43,19 @@ const THINK = [900, 550, 250];
 const MATH: Record<string, Op> = { Adder: "add", Subtractor: "sub", Multiplier: "mul", Divider: "div" };
 const icons = data.icons as Record<string, string[]>;
 
+type BookId = Op | "wiki" | "units" | "bases" | "formats";
 type Loc = { at: "shelf" } | { at: "inv"; slot: number } | { at: "floor"; cell: Cell; armed: boolean; from: Loc };
-type Item = { id: string; loc: Loc } & ({ kind: "book"; op: Op | "wiki" } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
-type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: Op | "wiki" } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" } | { kind: "postman" } | { kind: "abacus" };
+type Item = { id: string; loc: Loc } & ({ kind: "book"; op: BookId } | { kind: "paper"; paper: "typed"; text: string } | { kind: "paper"; paper: "drawn"; pixels: boolean[] });
+type View = null | { kind: "look"; text: string; id: string } | { kind: "book"; op: BookId } | { kind: "peek"; what: "typewriter" | "drawer" } | { kind: "paper"; id: string } | { kind: "pigeon" } | { kind: "typewriter" } | { kind: "drawer" } | { kind: "postman" } | { kind: "abacus" };
 type Pigeon = { id: number; q: string; a: string; home: boolean; seen: boolean; left: number; landed: number; paper?: Extract<Item, { paper: "typed" }> };
 
 const BOOK_BODY = [".XXXXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XX.XXXXXXXX.", "XXXXXXXXXXX.", "X..........X", ".XXXXXXXXXX."];
 const GLOBE = ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."];
-const bookArt = (op: Op | "wiki") => {
+const bookArt = (op: BookId) => {
   const [mark, left, top] = op === "wiki" ? [GLOBE, 3, 1] : [DROP_MARKS[op], 5, 2];
   return BOOK_BODY.map((r, y) => [...r].map((c, x) => (mark[y - top]?.[x - left] === "X" ? "." : c)).join(""));
 };
-const BOOKS = [...OPS, "wiki"] as const;
+const BOOKS = [...OPS, "units", "bases", "formats", "wiki"] as const;
 const PAPER_ART = {
   typed: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X.XXXX...X.", ".X........X.", ".X.XXXXXX.X.", ".X........X.", ".X.XXXXX..X.", ".X........X.", ".X.XXX....X.", ".X........X.", ".XXXXXXXXXX."],
   drawn: [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X........X.", ".X..XXXX..X.", ".X.X....X.X.", ".X.X.XX.X.X.", ".X.X....X.X.", ".X..XXXX..X.", ".X........X.", ".X........X.", ".XXXXXXXXXX."],
@@ -111,6 +123,9 @@ export default function LevelScreen(props: Props) {
     items: Object.fromEntries(BOOKS.map((op) => [op, { id: op, kind: "book", op, loc: { at: "shelf" } } as Item])) as Record<string, Item>,
     pages: { add: newPage(), sub: newPage(), mul: newPage(), div: newPage() } as Record<Op, PageState>,
     wiki: { spread: 0 },
+    units: newUnitPage(),
+    bases: newBasesPage(),
+    formats: newFormatsPage(),
     typing: "",
     sketch: blankSheet(),
     abacus: blankAbacus(),
@@ -313,7 +328,7 @@ export default function LevelScreen(props: Props) {
         s.marked = [];
         sfx.say();
         if (front !== "door" || ahead() !== "door") return M("said", words);
-        const norm = (v: string) => v.replace(/,/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+        const norm = (v: string) => unmark(v).replace(/,/g, "").replace(/\s+/g, " ").trim().toLowerCase();
         if (level.answers.some((a) => norm(a) === norm(words))) {
           s.unlocked = true;
           later(sfx.door, 250);
@@ -549,7 +564,7 @@ export default function LevelScreen(props: Props) {
       s.toast = { id, msg };
       later(() => { if (s.toast?.id === id) { s.toast = null; redraw(); } }, 5000);
     };
-    Promise.all([ask(bird.q, ctl.signal), new Promise((r) => later(() => r(null), 2800))])
+    Promise.all([ask(canonical(bird.q), ctl.signal), new Promise((r) => later(() => r(null), 2800))])
       .then(([res]) => {
         if (dead.current || ctl.signal.aborted) return;
         if ("answer" in res) {
@@ -580,10 +595,11 @@ export default function LevelScreen(props: Props) {
   const reply = (letter: Letter) => {
     const ctl = new AbortController();
     aborts.current.add(ctl);
-    const noted = fromNotes(letter.q, level, { unlocked: s.unlocked });
+    const asked = canonical(letter.q);
+    const noted = fromNotes(asked, level, { unlocked: s.unlocked });
     const answer = noted
       ? Promise.resolve(noted)
-      : fromModel(letter.q, level, live.current.settings.lang === "zh", ctl.signal);
+      : fromModel(asked, level, live.current.settings.lang === "zh", ctl.signal);
     Promise.all([answer, new Promise((r) => later(() => r(null), THINK[live.current.settings.think - 1]))])
       .then(([a]) => {
         if (dead.current || ctl.signal.aborted) return;
@@ -632,6 +648,41 @@ export default function LevelScreen(props: Props) {
     const page = s.pages[op];
     const one = 10000000000n;
     Object.assign(page, { stepA: a || one, row: a ? 1n : 0n, stepB: b || one, entry: b ? 1n : 0n });
+    sfx.paper();
+    later(sfx.paper, 120);
+    say(M("turned"));
+    redraw();
+  };
+
+  // the units book needs only the number to start from
+  const turnUnitsTo = () => {
+    const n = s.marked.map((i) => (s.mem[i] === null ? null : parse(s.mem[i]!))).find((v): v is bigint => v !== null && v !== undefined);
+    if (n === undefined) return deny(M("needMark"));
+    Object.assign(s.units, { stepA: n || 10000000000n, row: n ? 1n : 0n });
+    sfx.paper();
+    later(sfx.paper, 120);
+    say(M("turned"));
+    redraw();
+  };
+
+  // the bases book reads the number in its own base, or in the one written after it, as in "10 (16)"
+  const turnBasesTo = () => {
+    for (const i of s.marked) {
+      const text = unmark(s.mem[i] ?? "").replace(/,/g, "").trim();
+      const named = /^(.*?)\s*[(（](\d+)[)）]$/.exec(text);
+      const base = named ? Number(named[2]) : s.bases.from;
+      const n = base >= 1 && base <= 64 ? fromBase(named ? named[1] : text, base) : null;
+      if (n) return turnNumberTo(s.bases, n, base);
+    }
+    deny(M("needMark"));
+  };
+  const turnFormatsTo = () => {
+    const n = s.marked.map((i) => parse(s.mem[i] ?? "")).find((v): v is bigint => v !== null);
+    if (n === undefined) return deny(M("needMark"));
+    turnNumberTo(s.formats, [n, 10000000000n], 10);
+  };
+  const turnNumberTo = (page: typeof s.bases, [num, den]: Ratio, from: number) => {
+    Object.assign(page, { from, num: num || 1n, den: num ? den : 1n, row: num ? 1n : 0n });
     sfx.paper();
     later(sfx.paper, 120);
     say(M("turned"));
@@ -767,13 +818,10 @@ export default function LevelScreen(props: Props) {
         live.current.onWin({ turns: s.turn, steps: s.steps });
       }
 
-      // whole device pixels per game pixel: as large as the view allows
+      // one map pixel is one font pixel
       const dpr = window.devicePixelRatio || 1;
       const { w: vw, h: vh } = viewSize.current;
-      const base = Math.max(1, Math.round(unit * dpr));
-      const fit = Math.floor(Math.min(((vw - 8 * unit) * dpr) / size.w, ((vh - 4 * unit) * dpr) / size.h));
-      const k = Math.max(base, Math.min(fit, base * 3));
-      const sc = k / dpr;
+      const sc = unit;
       scale.current = sc;
       const c = canvas.current;
       if (c && screen.current) {
@@ -879,20 +927,22 @@ export default function LevelScreen(props: Props) {
 
   const ticker = (
     <p className="ticker" aria-live="polite">
-      {s.ticker ? `${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${s.ticker.msg(lang)}` : "_"}
+      {s.ticker ? <U text={`${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${localize(s.ticker.msg(lang))}`} quoting={s.mem.flatMap((m) => (m === null ? [] : [localize(m)]))} /> : "_"}
     </p>
   );
-  const memory = (
+  // `clip` cuts long entries to one line, as shown in the level view
+  const memory = (clip: boolean) => (
     <div className="memory" role="group" aria-label={t("memory")}>
       <span className={cx("mind", s.held !== null && "has")}>{t("mind")} {s.held === null ? "-" : "?"}</span>
       <div className="slots">
-        {s.mem.map((v, i) => {
+        {s.mem.map((raw, i) => {
+          const v = raw === null ? null : localize(raw);
           const order = s.marked.filter((m) => s.mem[m] !== null).indexOf(i);
           // a long entry takes a wider slot (Chinese glyphs count double)
           const length = v === null ? 0 : [...v].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0);
           return (
-            <button type="button" key={i} data-size={length > 22 ? "full" : length > 6 ? "wide" : undefined} className={cx("slot", v !== null && "full", order >= 0 && "marked")} title={v ?? undefined} aria-pressed={order >= 0} aria-label={`${t("slot")} ${i + 1} ${v ?? t("empty")}`} onClick={() => toggleMark(i)}>
-              <span>{v ?? "-"}</span>
+            <button type="button" key={i} data-size={clip ? undefined : length > 22 ? "full" : length > 6 ? "wide" : undefined} className={cx("slot", v !== null && "full", order >= 0 && "marked")} title={v ?? undefined} aria-pressed={order >= 0} aria-label={`${t("slot")} ${i + 1} ${v ?? t("empty")}`} onClick={() => toggleMark(i)}>
+              {v !== null && clip ? <Clip text={v} /> : <span><U text={v ?? "-"} /></span>}
               {order >= 0 && <b>{order + 1}</b>}
             </button>
           );
@@ -903,9 +953,9 @@ export default function LevelScreen(props: Props) {
   const recall = (
     <div className="recall">
       {ticker}
-      {memory}
+      {memory(false)}
       <div className="row center">
-        <span className="pick-now">{s.picks.length ? t("picked", joinWords(s.picks.map((w) => w.text))) : ""}</span>
+        <span className="pick-now">{s.picks.length ? <U text={t("picked", localize(joinWords(s.picks.map((w) => w.text))))} quoting={[localize(joinWords(s.picks.map((w) => w.text)))]} /> : ""}</span>
         <Btn silent disabled={!s.picks.length || !!s.busy} onClick={() => use("Rememberer")}>
           <Art rows={icons.Rememberer} />
           {t("remember")}
@@ -923,9 +973,10 @@ export default function LevelScreen(props: Props) {
   let overlay: ReactNode = null;
   if (view?.kind === "look")
     overlay = (
-      <div className="veil look">
+      <div className="veil look bricks-wall">
         <Fit className="fill">
         <div className="look-center" role="dialog" aria-modal="true">
+          {view.id === "door" && <DoorArt />}
           <div className="paper">
             <i className="pin" />
             <Words text={view.text} id={view.id} picked={picked} onPick={pick} />
@@ -942,7 +993,20 @@ export default function LevelScreen(props: Props) {
         {recall}
       </WikiBook>
     );
-  else if (view?.kind === "book") {
+  else if (view?.kind === "book" && view.op === "units")
+    overlay = (
+      <UnitBook lang={lang} state={s.units} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem("units")} onTurnTo={turnUnitsTo}>
+        {recall}
+      </UnitBook>
+    );
+  else if (view?.kind === "book" && (view.op === "bases" || view.op === "formats")) {
+    const kind = view.op;
+    overlay = (
+      <NumberBook key={kind} kind={kind} lang={lang} state={s[kind]} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem(kind)} onTurnTo={kind === "bases" ? turnBasesTo : turnFormatsTo}>
+        {recall}
+      </NumberBook>
+    );
+  } else if (view?.kind === "book") {
     const op = view.op as Op;
     overlay = (
       <Book key={op} op={op} lang={lang} state={s.pages[op]} picked={picked} onPick={pick} onClose={closeView} onDrop={() => dropItem(op)} onTurnTo={() => turnTo(op)}>
@@ -966,7 +1030,7 @@ export default function LevelScreen(props: Props) {
     );
   else if (view?.kind === "postman")
     overlay = (
-      <Postman lang={lang} letters={s.letters} papers={typedPapers} picked={picked} onPick={pick} onHand={handIn} onClose={closeView}>
+      <Postman lang={lang} look={props.look} letters={s.letters} papers={typedPapers} picked={picked} onPick={pick} onHand={handIn} onClose={closeView}>
         {recall}
       </Postman>
     );
@@ -983,11 +1047,12 @@ export default function LevelScreen(props: Props) {
     const it = s.items[view.id];
     if (it.kind === "paper")
       overlay = (
-        <Window title={itemName(it)(lang)} onClose={closeView}>
+        <Window title={itemName(it)(lang)} onClose={closeView} station>
           <div className="scroll grow">
             <div className="station">
-              <div className="paper">
-                {it.paper === "typed" ? <Words text={it.text} id={it.id} picked={picked} onPick={pick} /> : <Bitmap pixels={it.pixels} className="drawing" />}
+              <div className="paper held">
+                {it.paper === "typed" ? <Words typed text={it.text} id={it.id} picked={picked} onPick={pick} /> : <Bitmap pixels={it.pixels} className="drawing" />}
+                <Hands />
               </div>
               <div className="row center">
                 <Btn silent onClick={() => dropItem(it.id)}>{t("dropIt")}</Btn>
@@ -1003,19 +1068,17 @@ export default function LevelScreen(props: Props) {
       );
   } else if (view?.kind === "pigeon")
     overlay = (
-      <Window title={t("pigeon")} onClose={closeView} wide>
+      <Window title={t("pigeon")} onClose={closeView} wide station>
         <div className="scroll grow">
           <div className="station">
-            <div className="perch" aria-label={`${birdsLeft}/${PIGEONS}`}>
-              {Array.from({ length: PIGEONS }, (_, i) => (
-                <span className="perch-spot" key={i}>{i < birdsLeft && <Art rows={(data.bird as string[][])[0].map((r) => r.replace(/X/g, "."). replace(/O/g, "X"))} n={2} />}</span>
-              ))}
+            <div className="encounter">
+              <Loft home={birdsLeft} total={PIGEONS} away={s.pigeons.some((p) => !p.home)} label={`${birdsLeft}/${PIGEONS}`} />
             </div>
             {birdsLeft > 0 &&
               (typedPapers.length ? (
                 typedPapers.map((p) => (
                   <div className="card row" key={p.id}>
-                    <span className="wrap">“{p.text.slice(0, 50)}”</span>
+                    <span className="wrap"><U text={`“${p.text.slice(0, 50)}”`} /></span>
                     <Btn silent onClick={() => sendPigeon(p.id)}>{t("sendThis")}</Btn>
                   </div>
                 ))
@@ -1024,8 +1087,8 @@ export default function LevelScreen(props: Props) {
               ))}
             {s.pigeons.map((p) => (
               <article className="card" key={p.id}>
-                <p className="letter-q">{p.q}</p>
-                {p.home ? <Words text={p.a} id={`pigeon${p.id}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
+                <p className="letter-q"><U text={p.q} /></p>
+                {p.home ? <Words keepYears text={p.a} id={`pigeon${p.id}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
               </article>
             ))}
             {recall}
@@ -1038,7 +1101,7 @@ export default function LevelScreen(props: Props) {
     <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight")}>
       <header className="top">
         {props.layout.titled && <h1>{t("title")}</h1>}
-        <span className="turn"><span>{t("level", level.id)}</span><span>{capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`}</span></span>
+        <span className="turn"><span>{localize(t("level", level.id))}</span><span>{localize(capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`)}</span></span>
         <nav>
           <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.labels && t("menu")}</Btn>
           <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.labels && t("setup")}</Btn>
@@ -1061,7 +1124,7 @@ export default function LevelScreen(props: Props) {
             </div>
           )}
           {ticker}
-          {memory}
+          {memory(true)}
           <div className="toolbar">
             <section className="group">
               <h2>{t("books")}</h2>
@@ -1130,7 +1193,7 @@ export default function LevelScreen(props: Props) {
       {s.toast && (
         <button type="button" className="toast" role="status" onClick={openPigeon}>
           <Icon name="pigeon" />
-          <span>{s.toast.msg(lang)}</span>
+          <span><U text={s.toast.msg(lang)} /></span>
         </button>
       )}
       {s.phase === "play" && <PickedText.Provider value={Object.fromEntries(s.picks.map((w) => [w.id, w.text]))}>{overlay}</PickedText.Provider>}
@@ -1138,8 +1201,8 @@ export default function LevelScreen(props: Props) {
         <div className="end">
           <Fit className="fill">
           <div className="splash">
-            <Art rows={GAME_OVER_ART[s.lost]} n={3} className="culprit" />
-            <h2 className="big-text">{t("gameOver")}</h2>
+            <Art rows={GAME_OVER_ART[s.lost]} n={window.matchMedia("(max-height: 520px)").matches ? 2 : 3} className="culprit" />
+            <h2 className="big-text"><PixelText text={t("gameOver")} /></h2>
             <p>{s.lost === "tries" ? t("outOfTries") : t("kickedDoorEnd")}</p>
             <Btn big autoFocus onClick={restart}>{t("tryAgain")}</Btn>
           </div>

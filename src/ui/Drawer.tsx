@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
-import { Btn, Window } from "./kit";
+import { Art, Btn, Window } from "./kit";
+import { enlarge, rgb, toCanvas, toPath } from "../pixel/epx";
+import { TOOL_ART } from "./scenes/tools";
 
 export const DRAW_W = 48;
 export const DRAW_H = 48;
 export const blankSheet = () => new Array<boolean>(DRAW_W * DRAW_H).fill(false);
 
+/** Sheets are shown this many times the size, in font-sized pixels. */
+const SCALE = 4;
+const sheetGrid = (pixels: boolean[]) => ({ w: DRAW_W, h: DRAW_H, d: Uint32Array.from(pixels, (v) => (v ? 1 : 0)) });
+
 export function Bitmap({ pixels, className }: { pixels: boolean[]; className?: string }) {
-  const d = pixels.map((v, i) => (v ? `M${i % DRAW_W} ${Math.floor(i / DRAW_W)}h1v1h-1z` : "")).join("");
+  const d = toPath(enlarge(sheetGrid(pixels), SCALE));
   return (
-    <svg className={className} viewBox={`0 0 ${DRAW_W} ${DRAW_H}`} shapeRendering="crispEdges">
+    <svg className={className} viewBox={`0 0 ${DRAW_W * SCALE} ${DRAW_H * SCALE}`} shapeRendering="crispEdges">
       <path d={d} fill="currentColor" />
     </svg>
   );
@@ -22,12 +28,13 @@ type Props = { lang: Lang; pixels: boolean[]; onChange: (p: boolean[]) => void; 
 /** The desk as seen from a step away. */
 export function DrawerView({ lang, pixels, onClose }: { lang: Lang; pixels: boolean[]; onClose: () => void }) {
   return (
-    <Window title={translate(lang, "drawer")} onClose={onClose} wide>
+    <Window title={translate(lang, "drawer")} onClose={onClose} wide station>
       <div className="scroll grow">
         <div className="station">
           <div className="easel">
             <Bitmap pixels={pixels} className="draw-canvas pixelated" />
           </div>
+          <div className="easel-legs" />
         </div>
       </div>
     </Window>
@@ -43,13 +50,23 @@ export default function Drawer(p: Props) {
   const stroke = useRef<{ x: number; y: number; sx: number; sy: number; base: boolean[] } | null>(null);
   const [, setVersion] = useState(0);
   const lastSound = useRef(0);
+  const held = useRef<HTMLSpanElement>(null);
+  const follow = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = held.current;
+    if (!el) return;
+    el.style.display = "block";
+    const box = e.currentTarget;
+    const r = box.getBoundingClientRect();
+    // tools are held by their lower-left working end
+    el.style.left = `${e.clientX - r.left - box.clientLeft}px`;
+    el.style.top = `${e.clientY - r.top - box.clientTop - el.offsetHeight}px`;
+  };
 
   const paint = () => {
     const g = canvas.current!.getContext("2d")!;
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, DRAW_W, DRAW_H);
-    g.fillStyle = "#fff";
-    px.current.forEach((v, i) => v && g.fillRect(i % DRAW_W, Math.floor(i / DRAW_W), 1, 1));
+    const grid = sheetGrid(px.current);
+    grid.d = grid.d.map((v) => rgb(v ? 0xffffff : 0x000000));
+    g.drawImage(toCanvas(enlarge(grid, SCALE)), 0, 0);
   };
   useEffect(paint, []);
 
@@ -113,19 +130,27 @@ export default function Drawer(p: Props) {
   };
 
   return (
-    <Window title={t("drawer")} onClose={p.onClose} wide>
+    <Window title={t("drawer")} onClose={p.onClose} wide station>
       <div className="scroll grow">
         <div className="station">
           <div className="row center">
             {(["pencil", "brush", "line", "box", "fill", "eraser"] as Tool[]).map((k) => (
-              <Btn key={k} on={tool === k} onClick={() => setTool(k)}>{t(k)}</Btn>
+              <Btn key={k} className="tool" on={tool === k} onClick={() => setTool(k)}><Art rows={TOOL_ART[k]} />{t(k)}</Btn>
             ))}
           </div>
-          <div className="easel">
+          <div
+            className="easel drawing-now"
+            onPointerMove={(e) => follow(e)}
+            onPointerDown={(e) => follow(e)}
+            onPointerLeave={() => held.current && (held.current.style.display = "none")}
+            onPointerUp={(e) => e.pointerType === "touch" && held.current && (held.current.style.display = "none")}
+          >
+            {/* the tool in your hand follows the pointer, its tip on the spot */}
+            <span className="held-tool" ref={held}><Art rows={TOOL_ART[tool]} /></span>
             <canvas
               ref={canvas}
-              width={DRAW_W}
-              height={DRAW_H}
+              width={DRAW_W * SCALE}
+              height={DRAW_H * SCALE}
               className="pixelated draw-canvas"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -149,6 +174,7 @@ export default function Drawer(p: Props) {
               onPointerCancel={() => { if (stroke.current) { stroke.current = null; commit(); } }}
             />
           </div>
+          <div className="easel-legs" />
           <div className="row center">
             <Btn silent disabled={!history.current.length} onClick={() => { const prev = history.current.pop(); if (prev) { px.current = prev; sfx.down(); commit(); } }}>{t("undo")}</Btn>
             <Btn silent onClick={() => { history.current.push(px.current.slice()); px.current = blankSheet(); sfx.tear(); commit(); }}>{t("wipe")}</Btn>

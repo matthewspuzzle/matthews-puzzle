@@ -1,13 +1,14 @@
 // Exact calculator and unit converter, carried over from the original game.
 const As = 10000000000n,
   Hn = (f) => (f < 0n ? -f : f),
-  uX = (f, h) => (h ? uX(h, f % h) : Hn(f)),
+  uX = (f, h) => {
+    while (h) [f, h] = [h, f % h];
+    return Hn(f);
+  },
   Yl = (f, h = 1n) => {
     if (h === 0n) throw new Error("zero");
     const X = uX(f, h) || 1n,
       s = h < 0n ? -1n : 1n;
-    if (Hn(f).toString().length > 400 || Hn(h).toString().length > 400)
-      throw new Error("huge");
     return { n: (s * f) / X, d: (s * h) / X };
   },
   Aa = (f) => {
@@ -88,7 +89,7 @@ function wm(f) {
       const H = $();
       if (H.d !== 1n || Hn(H.n) > 999n) throw new Error("power");
       const w = Hn(H.n);
-      if (BigInt((Hn(E.n) + E.d).toString().length) * w > 500n)
+      if (BigInt((Hn(E.n) + E.d).toString().length) * w > 20000n)
         throw new Error("huge");
       const L = Yl(E.n ** w, E.d ** w);
       return H.n < 0n ? xu(Yl(1n), L) : L;
@@ -126,7 +127,7 @@ const Bm = [
     ["min", "time", "60", "min minute 分鐘"],
     ["h", "time", "3600", "h hr hour 小時"],
     ["d", "time", "86400", "d day 天"],
-    ["weeks", "time", "604800", "wk week 週"],
+    ["wk", "time", "604800", "wk week 週"],
     ["mL", "vol", "0.001", "ml milliliter millilitre 毫升"],
     ["L", "vol", "1", "l liter litre 公升 升"],
     ["°C", "temp", "c", "c °c ℃ celsius 攝氏"],

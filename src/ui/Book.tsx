@@ -1,11 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bookName, translate, type Lang } from "../game/i18n";
 import { ONE, SIGN, compute, format, type Op } from "../game/num";
+import { localize } from "../game/locale";
 import { sfx } from "../game/audio";
 import data from "../game/original.json";
 import { SPRITE_DESC, WIKI } from "../game/wiki";
 import { spriteName } from "../game/i18n";
 import Fit from "./Fit";
+import Num from "./Num";
+import { onTallPage, useWholeRows } from "./rows";
+import Hands from "./scenes/Hands";
 import { Art, Btn, Icon, Words, cx, type PickFn } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
@@ -24,7 +28,7 @@ type Props = {
 };
 
 // beside the book it has the full height; under it, what the book can spare
-const sideRoom = (box: HTMLElement) => {
+export const sideRoom = (box: HTMLElement) => {
   const veil = box.parentElement!;
   const beside = getComputedStyle(veil).flexDirection === "row";
   return beside ? veil.clientHeight * 0.96 : veil.clientHeight * 0.46;
@@ -54,14 +58,7 @@ export default function Book(p: Props) {
   }, []);
 
   // text wraps, so a row may be taller than the probe: never show a cut one
-  useLayoutEffect(() => {
-    pages.current!.querySelectorAll<HTMLElement>(".leaf").forEach((leaf) => {
-      const bottom = leaf.getBoundingClientRect().bottom;
-      leaf.querySelectorAll<HTMLElement>(".eq").forEach((row) => {
-        row.style.visibility = row.getBoundingClientRect().bottom > bottom + 1 ? "hidden" : "";
-      });
-    });
-  });
+  useWholeRows(pages);
 
   const moveRow = (d: number) => {
     if (contents) return;
@@ -118,7 +115,7 @@ export default function Book(p: Props) {
   const stepRow = (v: bigint, deeper: boolean) => (
     <div className="toc-row" key={String(v)}>
       <button type="button" className="toc-step" onClick={() => { st[contents!] = v; if (v !== 0n || contents === "stepB") { sfx.paper(); setContents(null); redraw(); } }} disabled={v === 0n}>
-        <span>{format(v, false)}</span>
+        <span><Num text={format(v, false)} /></span>
         <i />
       </button>
       {deeper && (
@@ -134,7 +131,7 @@ export default function Book(p: Props) {
     const b = entry * st.stepB;
     return (
       <div className="leaf" key={String(entry)}>
-        <h3>{SIGN[p.op]} {format(b)}</h3>
+        <h3>{SIGN[p.op]} <Num text={format(b)} /></h3>
         {Array.from({ length: rows }, (_, n) => {
           const a = (st.row + BigInt(n)) * st.stepA;
           const r = compute(p.op, a, b);
@@ -143,8 +140,8 @@ export default function Book(p: Props) {
           const at = p.picked.indexOf(id);
           return (
             <button type="button" key={n} className={cx("eq", at >= 0 && "picked")} aria-pressed={at >= 0} disabled={value === null} onClick={() => { if (value !== null) p.onPick(id, value); }}>
-              <span>{format(a)} {SIGN[p.op]} {b < 0n ? `(${format(b)})` : format(b)}</span>
-              <span>{value === null ? `= ${t("undefined")}` : `${r!.exact ? "=" : "≈"} ${value}`}</span>
+              <span><Num text={format(a)} /> {SIGN[p.op]} {b < 0n ? <>(<Num text={format(b)} />)</> : <Num text={format(b)} />}</span>
+              <span>{value === null ? `= ${t("undefined")}` : <>{r!.exact ? "=" : "≈"} <Num text={value} /></>}</span>
               {at >= 0 && p.picked.length > 1 && <b className="order">{at + 1}</b>}
             </button>
           );
@@ -154,8 +151,10 @@ export default function Book(p: Props) {
   };
 
   return (
-    <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={bookName(p.lang, p.op)}>
+    <div className="veil book-veil held-book" role="dialog" aria-modal="true" aria-label={bookName(p.lang, p.op)}>
       <div className="book">
+        <i className="ribbon" />
+        <Hands />
         <div className="book-top">
           <h2>{bookName(p.lang, p.op)}</h2>
           <Btn onClick={p.onTurnTo}>{t("turnTo")}</Btn>
@@ -166,7 +165,7 @@ export default function Book(p: Props) {
         <div
           className="pages"
           ref={pages}
-          onWheel={(e) => (contents && depth === 0 ? setTocStart((s) => (s + BigInt(Math.sign(e.deltaY) * 2) < 0n ? 0n : s + BigInt(Math.sign(e.deltaY) * 2))) : moveRow(Math.sign(e.deltaY) * 2))}
+          onWheel={(e) => !onTallPage(e.target) && (contents && depth === 0 ? setTocStart((s) => (s + BigInt(Math.sign(e.deltaY) * 2) < 0n ? 0n : s + BigInt(Math.sign(e.deltaY) * 2))) : moveRow(Math.sign(e.deltaY) * 2))}
           onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY, moved: false })}
           onPointerUp={(e) => {
             const s = swipe.current;
@@ -188,10 +187,10 @@ export default function Book(p: Props) {
                   </Btn>
                 ))}
               </div>
-              <p className="center-text">{t("stepNow")} {format(st[contents])}</p>
+              <p className="center-text">{t("stepNow")} {localize(format(st[contents]))}</p>
               <div className="row">
                 {depth > 0 && <Btn silent onClick={() => { sfx.paper(); setPath(path.slice(0, -1)); }}>{t("back")}</Btn>}
-                <span>{depth === 0 ? t("whole") : `${format(path[depth - 1])} …`}</span>
+                <span>{depth === 0 ? t("whole") : `${localize(format(path[depth - 1]))} …`}</span>
                 {depth === 0 && (
                   <span className="row">
                     <Btn mini silent onClick={() => { sfx.slide(0.3); setTocStart((s) => (s > 8n ? s - 8n : 0n)); }}><Icon name="up" /></Btn>
@@ -279,8 +278,10 @@ export function WikiBook(p: WikiProps) {
   };
 
   return (
-    <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={t("wiki")}>
+    <div className="veil book-veil held-book" role="dialog" aria-modal="true" aria-label={t("wiki")}>
       <div className="book">
+        <i className="ribbon" />
+        <Hands />
         <div className="book-top">
           <h2>{t("wiki")}</h2>
           <Btn silent on={contents} onClick={() => { sfx.paper(); setContents(!contents); }}>{t("contents")}</Btn>

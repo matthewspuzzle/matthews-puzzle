@@ -13,7 +13,7 @@ export type Settings = {
   /** Where the welcome-screen weather comes from: the device ("auto"), a chosen place, or nowhere. */
   place: "auto" | "off" | Place;
 };
-export type Place = { name: string; detail: string; lat: number; lon: number };
+export type Place = { name: string; detail: string; lat: number; lon: number; /** ISO code, for the way numbers are written. */ country?: string };
 export type Save = { settings: Settings; look: Look; unlocked: number; last?: number };
 
 const KEY = "mp-save-v1";

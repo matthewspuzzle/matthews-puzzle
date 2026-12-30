@@ -24,11 +24,6 @@ export const abacusValue = (beads: number[]) =>
     return sum + BigInt(n) * (place >= 0 ? ONE * 10n ** BigInt(place) : ONE / 10n ** BigInt(-place));
   }, 0n);
 
-const grouped = (v: string) => {
-  const [whole, frac] = v.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? `.${frac}` : "");
-};
-
 type Props = {
   lang: Lang;
   beads: number[];
@@ -41,7 +36,7 @@ type Props = {
 
 export default function Abacus(p: Props) {
   const t = (k: string, ...a: number[]) => translate(p.lang, k, ...a);
-  const value = grouped(format(abacusValue(p.beads)));
+  const value = format(abacusValue(p.beads));
 
   const set = (line: number, n: number) => {
     const next = Math.max(0, Math.min(BEADS, n));
@@ -92,7 +87,7 @@ export default function Abacus(p: Props) {
     });
 
   return (
-    <Window title={t("abacus")} onClose={p.onClose} wide className="abacus-window">
+    <Window title={t("abacus")} onClose={p.onClose} wide className="abacus-window" station>
       <div className="scroll grow">
         <div className="station">
           <div className="ab-total">

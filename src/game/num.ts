@@ -28,8 +28,10 @@ export function format(v: bigint, pad = false) {
 }
 
 export function parse(s: string): bigint | null {
-  const m = /^(-?)(\d+)(?:\.(\d{1,10}))?$/.exec(s.replace(/,/g, ""));
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s.replace(/,/g, ""));
   if (!m) return null;
-  const v = BigInt(m[2]) * ONE + BigInt((m[3] ?? "").padEnd(10, "0"));
+  // the whole part may be any length; past ten places the fraction is rounded
+  const frac = (m[3] ?? "").padEnd(11, "0");
+  const v = BigInt(m[2]) * ONE + BigInt(frac.slice(0, 10)) + (frac[10] >= "5" ? 1n : 0n);
   return m[1] ? -v : v;
 }

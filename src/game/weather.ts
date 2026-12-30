@@ -44,6 +44,8 @@ const REFRESH = 15 * 60 * 1000;
 export function useWeather(place: Settings["place"]) {
   const [state, setState] = useState<{ weather: Weather | null; status: Status }>({ weather: null, status: "off" });
   const [attempt, setAttempt] = useState(0);
+  // where the weather is being read for, which the skyline also needs
+  const [spot, setSpot] = useState<{ lat: number; lon: number } | null>(null);
   const key = typeof place === "string" ? place : `${place.lat},${place.lon}`;
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function useWeather(place: Settings["place"]) {
     const set = (status: Status, weather: Weather | null = null) => !ctl.signal.aborted && setState({ status, weather });
     const run = (lat: number, lon: number) => {
       let last: Weather | null = null;
+      setSpot({ lat, lon });
       const tick = () =>
         fetchWeather(lat, lon, ctl.signal)
           .then((w) => set("ok", (last = w)))
@@ -60,6 +63,7 @@ export function useWeather(place: Settings["place"]) {
       set("loading");
       tick();
     };
+    setSpot(null);
     if (place === "off") set("off");
     else if (place === "auto") {
       if (!navigator.geolocation) set("denied");
@@ -78,7 +82,7 @@ export function useWeather(place: Settings["place"]) {
     };
   }, [key, attempt]);
 
-  return { ...state, retry: () => setAttempt((v) => v + 1) };
+  return { ...state, spot, retry: () => setAttempt((v) => v + 1) };
 }
 
 // ---------------------------------------------------------- place search
@@ -125,19 +129,21 @@ async function openMeteo(query: string, lang: Lang, signal: AbortSignal): Promis
       detail: isCountry ? (lang === "zh" ? "國家" : "nation") : [...region, country].join(lang === "zh" ? "，" : ", "),
       lat: h.latitude,
       lon: h.longitude,
+      country: h.country_code,
     };
   });
 }
 
 async function openStreetMap(query: string, lang: Lang, signal: AbortSignal): Promise<Place[]> {
-  type Osm = { lat: string; lon: string; name: string; display_name: string };
-  const list: Osm[] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=${lang === "zh" ? "zh-TW" : "en"}&q=${encodeURIComponent(query)}`, signal);
+  type Osm = { lat: string; lon: string; name: string; display_name: string; address?: { country_code?: string } };
+  const list: Osm[] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&accept-language=${lang === "zh" ? "zh-TW" : "en"}&q=${encodeURIComponent(query)}`, signal);
   const first = (s: string) => s.split(";")[0].trim();
   return list.map((h) => ({
     name: first(h.name || h.display_name.split(",")[0]),
     detail: h.display_name.split(",").slice(1).map(first).join(lang === "zh" ? "，" : ", "),
     lat: Number(h.lat),
     lon: Number(h.lon),
+    country: h.address?.country_code,
   }));
 }
 

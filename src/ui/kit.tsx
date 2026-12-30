@@ -2,19 +2,24 @@
 import { createContext, useContext, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import data from "../game/original.json";
 import { sfx } from "../game/audio";
-import Fit from "./Fit";
 import { split, tokenize } from "../game/words";
-import { drawCharacter, type Dir } from "../game/render";
+import { canonical, localize } from "../game/locale";
+import { notePick, unitSpans } from "../game/unitText";
+import { bolded } from "./Units";
+import type { Dir } from "../game/render";
+import { enlarge, fromRows, shade, toPath } from "../pixel/epx";
+import { character } from "../pixel/sprites";
 import type { Look } from "../game/cosmetics";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+/** `n` enlarges the art; its pixels stay the size of the font's. */
 export function Art({ rows, n = 1, className }: { rows: string[]; n?: number; className?: string }) {
-  const w = rows[0].length;
-  const size = (v: number) => `calc(var(--u) * ${v * n})`;
+  const grid = n === 1 ? fromRows(rows) : shade(enlarge(fromRows(rows), n), 1, 0, 1);
+  const size = (v: number) => `calc(var(--u) * ${v})`;
   return (
-    <svg className={cx("art", className)} style={{ width: size(w), height: size(rows.length) }} viewBox={`0 0 ${w} ${rows.length}`} shapeRendering="crispEdges" aria-hidden>
-      <path fill="currentColor" d={rows.map((r, y) => [...r].map((c, x) => (c === "X" || c === "O" ? `M${x} ${y}h1v1h-1z` : "")).join("")).join("")} />
+    <svg className={cx("art", className)} style={{ width: size(grid.w), height: size(grid.h) }} viewBox={`0 0 ${grid.w} ${grid.h}`} shapeRendering="crispEdges" aria-hidden>
+      <path fill="currentColor" d={toPath(grid)} />
     </svg>
   );
 }
@@ -47,11 +52,11 @@ export function Btn({ silent, on, big, mini, className, onClick, children, ...re
   );
 }
 
-export function Window({ title, onClose, children, wide, className }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
+export function Window({ title, onClose, children, wide, className, station }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string; station?: boolean }) {
   return (
     <div className="veil" onPointerDown={(e) => !(e.target as Element).closest(".window") && (sfx.down(), onClose())}>
-      <Fit className="fill">
-      <div className={cx("window", wide && "wide", className)} role="dialog" aria-modal="true">
+      
+      <div className={cx("window", station && "station-win", wide && "wide", className)} role="dialog" aria-modal="true">
         <div className="window-bar">
           <h2>{title}</h2>
           <Btn mini aria-label={document.documentElement.lang === "zh-Hant" ? "關閉視窗" : "Close window"} onClick={onClose}>
@@ -60,7 +65,7 @@ export function Window({ title, onClose, children, wide, className }: { title: R
         </div>
         <div className="window-body">{children}</div>
       </div>
-      </Fit>
+      
     </div>
   );
 }
@@ -70,19 +75,44 @@ export const PickedText = createContext<Record<string, string>>({});
 /** Two presses closer together than this count as one double press. */
 const DOUBLE_MS = 350;
 
+/** Tells a double press from a single one, by what was pressed. */
+export function useDoublePress() {
+  const last = useRef({ key: "", at: 0 });
+  return (key: string) => {
+    const now = performance.now();
+    const twice = last.current.key === key && now - last.current.at < DOUBLE_MS;
+    last.current = twice ? { key: "", at: 0 } : { key, at: now };
+    return twice;
+  };
+}
+
 export type PickFn = (id: string, value: string, whole?: boolean) => void;
 
 /** Text whose words can be picked, one or several. Numbers show the picking order. */
-export function Words({ text, id, picked, onPick, prose }: { text: string; id: string; picked: string[]; onPick: PickFn; prose?: boolean }) {
+export function Words({ text, id, picked, onPick, prose, typed, keepYears }: { text: string; id: string; picked: string[]; onPick: PickFn; prose?: boolean; /** The player's own typing: shown as written. */ typed?: boolean; keepYears?: boolean }) {
   const values = useContext(PickedText);
-  const last = useRef({ key: "", at: 0 });
+  const pressedTwice = useDoublePress();
+  const tokens = tokenize(text);
+  // units are told by their neighbours, so the line is read as a whole
+  const lines = tokens.map((t) => (typed ? t.value : localize(t.value, keepYears)));
+  const line = lines.join(" ");
+  const spans = unitSpans(line);
+  let next = 0;
   return (
     <div className={cx("words", prose && "prose")}>
-      {tokenize(text).map((t, i) => {
+      {tokens.map((t, i) => {
+        const start = next;
+        next += lines[i].length + 1;
         const key = `${id}:${i}`;
         const at = picked.indexOf(key);
-        const part = split(t.value);
-        const wordOnly = at >= 0 && values[key] !== t.value;
+        // picked values are canonical; what is shown follows the local convention
+        const value = typed ? canonical(t.value) : t.value;
+        const part = split(value);
+        const shown = split(lines[i]);
+        const core = start + shown.before.length;
+        const tail = core + shown.word.length;
+        const isUnit = spans.some(([a, b]) => a < tail && b > core);
+        const wordOnly = at >= 0 && values[key] !== value;
         return (
           <button
             type="button"
@@ -90,17 +120,16 @@ export function Words({ text, id, picked, onPick, prose }: { text: string; id: s
             className={cx("word", at >= 0 && "picked", wordOnly && "part")}
             aria-pressed={at >= 0}
             onClick={() => {
-              const now = performance.now();
-              const twice = last.current.key === key && now - last.current.at < DOUBLE_MS;
-              last.current = twice ? { key: "", at: 0 } : { key, at: now };
+              const twice = pressedTwice(key);
               sfx.click();
-              if (twice) onPick(key, t.value, true);
+              notePick(part.word, isUnit);
+              if (twice) onPick(key, value, true);
               else onPick(key, part.word);
             }}
           >
-            {part.before}
-            <span className="core">{part.word}</span>
-            {part.after}
+            {bolded(line, spans, start, core)}
+            <span className="core">{bolded(line, spans, core, tail)}</span>
+            {bolded(line, spans, tail, start + lines[i].length)}
             {at >= 0 && picked.length > 1 && <b className="order">{at + 1}</b>}
           </button>
         );
@@ -150,12 +179,12 @@ export function CharacterView({ look, dir = "down", walking = false, n = 4 }: { 
       raf = requestAnimationFrame(draw);
       const g = ref.current?.getContext("2d");
       if (!g) return;
-      g.clearRect(0, 0, 24, 30);
       const frame = walking ? [1, 0, 2, 0][Math.floor(t / 160) % 4] : 0;
-      drawCharacter(g, 4, 8, dir, frame, !walking && Math.floor(t / 600) % 2 ? 1 : 0, look);
+      g.clearRect(0, 0, 24 * n, 30 * n);
+      g.drawImage(character(look, dir, frame, !walking && Math.floor(t / 600) % 2 ? 1 : 0, n), 0, 0);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [look, dir, walking]);
-  return <canvas ref={ref} width={24} height={30} className="pixelated" style={{ width: `calc(var(--u) * ${24 * n})`, height: `calc(var(--u) * ${30 * n})` }} />;
+  }, [look, dir, walking, n]);
+  return <canvas ref={ref} width={24 * n} height={30 * n} className="pixelated" style={{ width: `calc(var(--u) * ${24 * n})`, height: `calc(var(--u) * ${30 * n})` }} />;
 }

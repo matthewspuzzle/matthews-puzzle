@@ -3,12 +3,15 @@ import { setMix, unlockAudio } from "./game/audio";
 import { LEVELS } from "./game/levels";
 import { load, store, type Save, type Settings } from "./game/settings";
 import { setUnit } from "./ui/drag";
+import { setHands } from "./ui/hands";
 import { clearRun, hasRun } from "./game/run";
 import { useWeather } from "./game/weather";
+import { setNumberStyle, styleFor, useCountry } from "./game/locale";
 import { translate } from "./game/i18n";
 import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
 import Credits from "./ui/Credits";
+import Caret from "./ui/Caret";
 import LevelScreen from "./screens/Level";
 import { Customize, Splash, Title } from "./screens/Front";
 
@@ -35,7 +38,8 @@ function cursor(r: number) {
     }
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w * r}' height='${h * r}' viewBox='0 0 ${w} ${h}' shape-rendering='crispEdges'><path d='${black}' fill='black'/><path d='${white}' fill='white'/></svg>`;
   // the hot spot stays on the tip of the white arrow, inside the new rim
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r} ${r}, default`;
+  const hot = Math.round(r);
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot} ${hot}, default`;
 }
 
 // One game pixel is a whole number of device pixels, so art stays square.
@@ -43,13 +47,17 @@ function measure() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const dpr = window.devicePixelRatio || 1;
-  const want = Math.min(w, h) < 600 ? 1.5 : w >= 3400 && h >= 1800 ? 5 : w >= 2400 && h >= 1300 ? 4 : w >= 1800 && h >= 960 ? 3 : 2;
-  const u = Math.max(1, Math.floor(want * dpr + 0.01)) / dpr;
+  // Text is never shrunk panel by panel, so a short or very narrow screen takes
+  // a smaller game pixel for everything at once.
+  const small = w < 380 || h < 700;
+  const want = small && Math.min(w, h) < 600 ? 1 : Math.min(w, h) < 600 ? 1.5 : w >= 3400 && h >= 1800 ? 5 : w >= 2400 && h >= 1300 ? 4 : w >= 1800 && h >= 960 ? 3 : 2;
+  const u = Math.max(1, want === 1 ? Math.round(dpr) : Math.floor(want * dpr + 0.01)) / dpr;
   setUnit(u);
   const root = document.documentElement.style;
   root.setProperty("--u", `${u}px`);
-  const r = Math.max(1, Math.round(u));
-  root.setProperty("--cursor", cursor(r));
+  // the cursor's pixel is the font's pixel too
+  root.setProperty("--cursor", cursor(u));
+  setHands(root, u);
   const wide = w / u >= 500 || (w > h * 1.2 && w / u >= 360);
   return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610 };
 }
@@ -63,6 +71,8 @@ export default function App() {
   const lang = settings.lang;
   const sky = useWeather(settings.place);
   const [owl, setOwl] = useNightOwl();
+  // set during render, so everything below is drawn in the same convention
+  setNumberStyle(styleFor(useCountry(settings.place, sky.spot)));
 
   useEffect(() => store(save), [save]);
   useEffect(() => {
@@ -80,6 +90,8 @@ export default function App() {
     const resize = () => {
       visible();
       const typing = document.activeElement?.matches("input, textarea");
+      // and the box being typed in stays in sight above it
+      if (typing) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
       // a keyboard opening must not change the pixel size under the player's finger
       if (typing && window.innerWidth === width) return;
       width = window.innerWidth;
@@ -124,6 +136,8 @@ export default function App() {
           unlocked={Math.min(unlocked, LEVELS.length)}
           resume={resume}
           weather={sky.weather}
+          spot={sky.spot}
+          negative={settings.invert}
           where={typeof settings.place === "string" ? translate(lang, "yourPlace") : settings.place.name}
           onStart={splash}
           onNew={newCampaign}
@@ -159,6 +173,7 @@ export default function App() {
       {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} status={sky.status} onRetry={sky.retry} />}
       </div>
       {owl && <NightOwl lang={lang} state={owl} onState={setOwl} />}
+      <Caret />
     </div>
   );
 }
