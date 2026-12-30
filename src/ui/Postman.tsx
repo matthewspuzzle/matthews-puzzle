@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { translate, type Lang, type Pair } from "../game/i18n";
+import type { Look } from "../game/cosmetics";
+import PostmanScene from "./scenes/PostmanScene";
 import { Btn, Window, Words, type PickFn } from "./kit";
 
 /** A sheet handed to the Postman, and his reply once written. */
@@ -7,6 +9,7 @@ export type Letter = { id: number; q: string; a: Pair | null };
 
 type Props = {
   lang: Lang;
+  look: Look;
   letters: Letter[];
   papers: { id: string; text: string }[];
   picked: string[];
@@ -19,18 +22,40 @@ type Props = {
 export default function Postman(p: Props) {
   const t = (k: string) => translate(p.lang, k);
   const busy = p.letters.some((l) => !l.a);
+  const [latest, ...older] = [...p.letters].reverse();
+  const letter = (l: Letter) => (
+    <>
+      <p className="letter-q">{l.q}</p>
+      {l.a ? (
+        <Words text={l.a[p.lang === "zh" ? 1 : 0]} id={`post${l.id}-${p.lang}`} picked={p.picked} onPick={p.onPick} />
+      ) : (
+        <p className="flying center-text" role="status">{t("writing")}...</p>
+      )}
+    </>
+  );
   return (
-    <Window title={t("postman")} onClose={p.onClose} wide>
+    <Window title={t("postman")} onClose={p.onClose} wide station className="post-window">
       <div className="scroll grow">
-        <div className="station">
-          <div className="center-text">
-            <p>POSTman{p.lang === "zh" ? " 郵差" : ""}</p>
-            <p className="role">{t("postmanRole")}</p>
-            <p className="dim">{t("postmanHello")}</p>
+        <div className="post-desk">
+          <div className="station">
+          <div className="encounter">
+            <PostmanScene mood={busy ? "writing" : latest ? "done" : "idle"} look={p.look} label={`POSTman${p.lang === "zh" ? " 郵差" : ""}`} />
+            <div className="nameplate center-text">
+              <p>POSTman{p.lang === "zh" ? " 郵差" : ""}</p>
+              <p className="role">{t("postmanRole")}</p>
+            </div>
           </div>
+          </div>
+          <div className="station">
+          {/* what he has to say, in his own speech bubble */}
+          {latest ? (
+            <article className="card bubble">{letter(latest)}</article>
+          ) : (
+            <p className="card bubble center-text">{t("postmanHello")}</p>
+          )}
           {p.papers.length ? (
             p.papers.map((paper) => (
-              <div className="card row" key={paper.id}>
+              <div className="card row sheet" key={paper.id}>
                 <span className="wrap">“{paper.text}”</span>
                 <Btn silent disabled={busy} onClick={() => p.onHand(paper.id)}>{t("handIn")}</Btn>
               </div>
@@ -38,17 +63,11 @@ export default function Postman(p: Props) {
           ) : (
             <p className="card center-text">{t("givePaper")}</p>
           )}
-          {[...p.letters].reverse().map((l) => (
-            <article className="card" key={l.id}>
-              <p className="letter-q">{l.q}</p>
-              {l.a ? (
-                <Words text={l.a[p.lang === "zh" ? 1 : 0]} id={`post${l.id}-${p.lang}`} picked={p.picked} onPick={p.onPick} />
-              ) : (
-                <p className="flying center-text" role="status">{t("writing")}...</p>
-              )}
-            </article>
+          {older.map((l) => (
+            <article className="card" key={l.id}>{letter(l)}</article>
           ))}
           {p.children}
+          </div>
         </div>
       </div>
     </Window>

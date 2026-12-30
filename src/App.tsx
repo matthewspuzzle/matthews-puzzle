@@ -3,12 +3,14 @@ import { setMix, unlockAudio } from "./game/audio";
 import { LEVELS } from "./game/levels";
 import { load, store, type Save, type Settings } from "./game/settings";
 import { setUnit } from "./ui/drag";
+import { setHands } from "./ui/hands";
 import { clearRun, hasRun } from "./game/run";
 import { useWeather } from "./game/weather";
 import { translate } from "./game/i18n";
 import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
 import Credits from "./ui/Credits";
+import Caret from "./ui/Caret";
 import LevelScreen from "./screens/Level";
 import { Customize, Splash, Title } from "./screens/Front";
 
@@ -35,7 +37,8 @@ function cursor(r: number) {
     }
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w * r}' height='${h * r}' viewBox='0 0 ${w} ${h}' shape-rendering='crispEdges'><path d='${black}' fill='black'/><path d='${white}' fill='white'/></svg>`;
   // the hot spot stays on the tip of the white arrow, inside the new rim
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r} ${r}, default`;
+  const hot = Math.round(r);
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot} ${hot}, default`;
 }
 
 // One game pixel is a whole number of device pixels, so art stays square.
@@ -48,8 +51,9 @@ function measure() {
   setUnit(u);
   const root = document.documentElement.style;
   root.setProperty("--u", `${u}px`);
-  const r = Math.max(1, Math.round(u));
-  root.setProperty("--cursor", cursor(r));
+  // the cursor's pixel is the font's pixel too
+  root.setProperty("--cursor", cursor(u));
+  setHands(root, u);
   const wide = w / u >= 500 || (w > h * 1.2 && w / u >= 360);
   return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610 };
 }
@@ -124,6 +128,8 @@ export default function App() {
           unlocked={Math.min(unlocked, LEVELS.length)}
           resume={resume}
           weather={sky.weather}
+          spot={sky.spot}
+          negative={settings.invert}
           where={typeof settings.place === "string" ? translate(lang, "yourPlace") : settings.place.name}
           onStart={splash}
           onNew={newCampaign}
@@ -159,6 +165,7 @@ export default function App() {
       {modal === "setup" && <Setup settings={settings} onChange={change} onClose={() => setModal(null)} status={sky.status} onRetry={sky.retry} />}
       </div>
       {owl && <NightOwl lang={lang} state={owl} onState={setOwl} />}
+      <Caret />
     </div>
   );
 }

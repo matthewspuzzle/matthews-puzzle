@@ -6,6 +6,7 @@ import data from "../game/original.json";
 import { SPRITE_DESC, WIKI } from "../game/wiki";
 import { spriteName } from "../game/i18n";
 import Fit from "./Fit";
+import Hands from "./scenes/Hands";
 import { Art, Btn, Icon, Words, cx, type PickFn } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
@@ -154,8 +155,10 @@ export default function Book(p: Props) {
   };
 
   return (
-    <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={bookName(p.lang, p.op)}>
+    <div className="veil book-veil held-book" role="dialog" aria-modal="true" aria-label={bookName(p.lang, p.op)}>
       <div className="book">
+        <i className="ribbon" />
+        <Hands />
         <div className="book-top">
           <h2>{bookName(p.lang, p.op)}</h2>
           <Btn onClick={p.onTurnTo}>{t("turnTo")}</Btn>
@@ -279,8 +282,10 @@ export function WikiBook(p: WikiProps) {
   };
 
   return (
-    <div className="veil book-veil" role="dialog" aria-modal="true" aria-label={t("wiki")}>
+    <div className="veil book-veil held-book" role="dialog" aria-modal="true" aria-label={t("wiki")}>
       <div className="book">
+        <i className="ribbon" />
+        <Hands />
         <div className="book-top">
           <h2>{t("wiki")}</h2>
           <Btn silent on={contents} onClick={() => { sfx.paper(); setContents(!contents); }}>{t("contents")}</Btn>

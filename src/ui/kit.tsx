@@ -2,19 +2,21 @@
 import { createContext, useContext, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import data from "../game/original.json";
 import { sfx } from "../game/audio";
-import Fit from "./Fit";
 import { split, tokenize } from "../game/words";
-import { drawCharacter, type Dir } from "../game/render";
+import type { Dir } from "../game/render";
+import { enlarge, fromRows, shade, toPath } from "../pixel/epx";
+import { character } from "../pixel/sprites";
 import type { Look } from "../game/cosmetics";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+/** `n` enlarges the art; its pixels stay the size of the font's. */
 export function Art({ rows, n = 1, className }: { rows: string[]; n?: number; className?: string }) {
-  const w = rows[0].length;
-  const size = (v: number) => `calc(var(--u) * ${v * n})`;
+  const grid = n === 1 ? fromRows(rows) : shade(enlarge(fromRows(rows), n), 1, 0, 1);
+  const size = (v: number) => `calc(var(--u) * ${v})`;
   return (
-    <svg className={cx("art", className)} style={{ width: size(w), height: size(rows.length) }} viewBox={`0 0 ${w} ${rows.length}`} shapeRendering="crispEdges" aria-hidden>
-      <path fill="currentColor" d={rows.map((r, y) => [...r].map((c, x) => (c === "X" || c === "O" ? `M${x} ${y}h1v1h-1z` : "")).join("")).join("")} />
+    <svg className={cx("art", className)} style={{ width: size(grid.w), height: size(grid.h) }} viewBox={`0 0 ${grid.w} ${grid.h}`} shapeRendering="crispEdges" aria-hidden>
+      <path fill="currentColor" d={toPath(grid)} />
     </svg>
   );
 }
@@ -47,11 +49,11 @@ export function Btn({ silent, on, big, mini, className, onClick, children, ...re
   );
 }
 
-export function Window({ title, onClose, children, wide, className }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
+export function Window({ title, onClose, children, wide, className, station }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; className?: string; station?: boolean }) {
   return (
     <div className="veil" onPointerDown={(e) => !(e.target as Element).closest(".window") && (sfx.down(), onClose())}>
-      <Fit className="fill">
-      <div className={cx("window", wide && "wide", className)} role="dialog" aria-modal="true">
+      
+      <div className={cx("window", station && "station-win", wide && "wide", className)} role="dialog" aria-modal="true">
         <div className="window-bar">
           <h2>{title}</h2>
           <Btn mini aria-label={document.documentElement.lang === "zh-Hant" ? "關閉視窗" : "Close window"} onClick={onClose}>
@@ -60,7 +62,7 @@ export function Window({ title, onClose, children, wide, className }: { title: R
         </div>
         <div className="window-body">{children}</div>
       </div>
-      </Fit>
+      
     </div>
   );
 }
@@ -150,12 +152,12 @@ export function CharacterView({ look, dir = "down", walking = false, n = 4 }: { 
       raf = requestAnimationFrame(draw);
       const g = ref.current?.getContext("2d");
       if (!g) return;
-      g.clearRect(0, 0, 24, 30);
       const frame = walking ? [1, 0, 2, 0][Math.floor(t / 160) % 4] : 0;
-      drawCharacter(g, 4, 8, dir, frame, !walking && Math.floor(t / 600) % 2 ? 1 : 0, look);
+      g.clearRect(0, 0, 24 * n, 30 * n);
+      g.drawImage(character(look, dir, frame, !walking && Math.floor(t / 600) % 2 ? 1 : 0, n), 0, 0);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [look, dir, walking]);
-  return <canvas ref={ref} width={24} height={30} className="pixelated" style={{ width: `calc(var(--u) * ${24 * n})`, height: `calc(var(--u) * ${30 * n})` }} />;
+  }, [look, dir, walking, n]);
+  return <canvas ref={ref} width={24 * n} height={30 * n} className="pixelated" style={{ width: `calc(var(--u) * ${24 * n})`, height: `calc(var(--u) * ${30 * n})` }} />;
 }

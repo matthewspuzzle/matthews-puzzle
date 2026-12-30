@@ -92,7 +92,7 @@ export default function Abacus(p: Props) {
     });
 
   return (
-    <Window title={t("abacus")} onClose={p.onClose} wide className="abacus-window">
+    <Window title={t("abacus")} onClose={p.onClose} wide className="abacus-window" station>
       <div className="scroll grow">
         <div className="station">
           <div className="ab-total">

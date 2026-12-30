@@ -44,6 +44,8 @@ const REFRESH = 15 * 60 * 1000;
 export function useWeather(place: Settings["place"]) {
   const [state, setState] = useState<{ weather: Weather | null; status: Status }>({ weather: null, status: "off" });
   const [attempt, setAttempt] = useState(0);
+  // where the weather is being read for, which the skyline also needs
+  const [spot, setSpot] = useState<{ lat: number; lon: number } | null>(null);
   const key = typeof place === "string" ? place : `${place.lat},${place.lon}`;
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function useWeather(place: Settings["place"]) {
     const set = (status: Status, weather: Weather | null = null) => !ctl.signal.aborted && setState({ status, weather });
     const run = (lat: number, lon: number) => {
       let last: Weather | null = null;
+      setSpot({ lat, lon });
       const tick = () =>
         fetchWeather(lat, lon, ctl.signal)
           .then((w) => set("ok", (last = w)))
@@ -60,6 +63,7 @@ export function useWeather(place: Settings["place"]) {
       set("loading");
       tick();
     };
+    setSpot(null);
     if (place === "off") set("off");
     else if (place === "auto") {
       if (!navigator.geolocation) set("denied");
@@ -78,7 +82,7 @@ export function useWeather(place: Settings["place"]) {
     };
   }, [key, attempt]);
 
-  return { ...state, retry: () => setAttempt((v) => v + 1) };
+  return { ...state, spot, retry: () => setAttempt((v) => v + 1) };
 }
 
 // ---------------------------------------------------------- place search

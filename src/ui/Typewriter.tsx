@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { translate, type Lang } from "../game/i18n";
 import { sfx } from "../game/audio";
 import { Btn, Words, Window, cx, type PickFn } from "./kit";
+import TypeBasket from "./scenes/TypeBasket";
 
 export const PAPER_MAX = 80;
 const KEYS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM,.'", "+-×÷=°$%()"];
@@ -69,7 +70,14 @@ export default function Typewriter(p: Props) {
 
   const keyboard = (
     <>
-      <div className="roller" />
+      <div className="platen" style={{ "--at": p.text.length / PAPER_MAX } as React.CSSProperties}>
+        <i className="knob" />
+        <div className="roller" />
+        <i className="knob" />
+        <i className="carriage-mark" />
+      </div>
+      <div className="machine">
+      <TypeBasket struck={down === "CAPS" ? "" : down} />
       <div className="keyboard" inert={p.readOnly}>
         {KEYS.map((row) => (
           <div className="key-row" key={row}>
@@ -84,14 +92,15 @@ export default function Typewriter(p: Props) {
           <button type="button" className="key wide-key" onClick={() => { caps.current = !caps.current; setDown(caps.current ? "CAPS" : ""); sfx.tab(); }}>Aa</button>
         </div>
       </div>
+      </div>
     </>
   );
 
   return (
-    <Window title={t("typewriter")} onClose={p.onClose} wide className="type-window">
+    <Window title={t("typewriter")} onClose={p.onClose} wide className="type-window" station>
       <div className="scroll grow">
         <div className="type-desk">
-          <div className="station">
+          <div className="station typewriter">
             <div className="typed-sheet">
               {p.readOnly ? (
                 <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />

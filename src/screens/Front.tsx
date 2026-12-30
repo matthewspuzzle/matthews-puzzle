@@ -4,6 +4,9 @@ import { SPLASH, nextSplash } from "../game/splash";
 import { SKY_NAME, type Weather } from "../game/weather";
 import Fit from "../ui/Fit";
 import Backdrop from "../ui/Backdrop";
+import Skyline from "../ui/Skyline";
+import Flock from "../ui/Flock";
+import PixelText from "../ui/PixelText";
 import { translate, type Lang } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
 import { LEVELS } from "../game/levels";
@@ -19,6 +22,9 @@ type TitleProps = {
   resume: number | null;
   weather: Weather | null;
   where: string;
+  /** Coordinates of the weather place, for its skyline. */
+  spot: { lat: number; lon: number } | null;
+  negative: boolean;
   onStart: (level: number) => void;
   onNew: () => void;
   onCustomize: () => void;
@@ -45,14 +51,17 @@ export function Title(p: TitleProps) {
   const [sure, setSure] = useState(false);
   useEffect(() => playMusic("title"), []);
   const resume = p.resume !== null;
+  const short = window.matchMedia("(max-height: 560px), (max-width: 360px)").matches;
   return (
     <div className="front-stage">
+      {p.spot && <Skyline lat={p.spot.lat} lon={p.spot.lon} sky={p.weather?.sky ?? null} negative={p.negative} />}
       {p.weather && <Backdrop weather={p.weather} />}
+      <Flock />
       <div className="front">
         <Fit className="fill">
         <div className="front-inner title-screen">
           <div className="title-head">
-            <h1 className="logo">{t("title")}</h1>
+            <h1 className="logo"><PixelText text={t("title")} n={short ? 2 : 3} shadow /></h1>
             <SplashLine lang={p.lang} />
             <div className="stage-floor">
               <CharacterView look={p.look} walking n={4} dir="down" />
@@ -108,7 +117,7 @@ export function Customize({ lang, look, onChange, onDone }: { lang: Lang; look: 
     <div className="front">
       <Fit className="fill">
       <div className="front-inner">
-        <h1 className="big-text">{t("customize")}</h1>
+        <h1 className="big-text"><PixelText text={t("customize")} n={2} /></h1>
         <div className="wardrobe">
           <div className="mirror">
             <CharacterView look={look} dir={TURNS[turn]} walking={walking} n={6} />
@@ -173,11 +182,11 @@ export function Splash({ lang, look, index, cleared, onEnter, onTitle }: SplashP
         {level ? (
           <div className="title-card">
             <p>{t("level", level.id)}</p>
-            <h1 className="big-text">{level.name[lang === "zh" ? 1 : 0]}</h1>
+            <h1 className="big-text"><PixelText text={level.name[lang === "zh" ? 1 : 0]} n={2} /></h1>
           </div>
         ) : (
           <div className="title-card">
-            <h1 className="big-text">{t("complete")}</h1>
+            <h1 className="big-text"><PixelText text={t("complete")} n={2} /></h1>
             <p>{t("completeText")}</p>
           </div>
         )}
