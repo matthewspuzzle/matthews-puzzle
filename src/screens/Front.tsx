@@ -1,4 +1,4 @@
-// Title, character customisation and level splash screens.
+// Title and character customisation screens.
 import { Sym } from "../ui/Units";
 import { useEffect, useState } from "react";
 import { SPLASH, nextSplash } from "../game/splash";
@@ -10,8 +10,9 @@ import Flock from "../ui/Flock";
 import PixelText from "../ui/PixelText";
 import { translate, type Lang } from "../game/i18n";
 import { playMusic, sfx } from "../game/audio";
-import { LEVELS } from "../game/levels";
 import { localize } from "../game/locale";
+import type { Mode } from "../game/shop";
+import { nadirDate } from "../game/nadir";
 import { WARDROBE, type Look, type Slot } from "../game/cosmetics";
 import type { Dir } from "../game/render";
 import { Btn, CharacterView, Icon } from "../ui/kit";
@@ -19,16 +20,15 @@ import { Btn, CharacterView, Icon } from "../ui/kit";
 type TitleProps = {
   lang: Lang;
   look: Look;
-  unlocked: number;
-  /** Level to go back to, if there is anything to go back to. */
-  resume: number | null;
+  /** The shift to go back to, if there is one. */
+  resume: Mode | null;
   weather: Weather | null;
   where: string;
   /** Coordinates of the weather place, for its skyline. */
   spot: { lat: number; lon: number } | null;
   negative: boolean;
-  onStart: (level: number) => void;
-  onNew: () => void;
+  onResume: (mode: Mode) => void;
+  onNew: (mode: Mode) => void;
   onCustomize: () => void;
   onSetup: () => void;
   onCredits: () => void;
@@ -50,12 +50,12 @@ function SplashLine({ lang }: { lang: Lang }) {
 
 export function Title(p: TitleProps) {
   const t = (k: string, ...a: (string | number)[]) => translate(p.lang, k, ...a);
-  const [sure, setSure] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const tr = (en: string, zh: string) => (p.lang === "zh" ? zh : en);
   useEffect(() => playMusic("title"), []);
-  const resume = p.resume !== null;
   return (
     <div className="front-stage">
-      {p.spot && <Skyline lat={p.spot.lat} lon={p.spot.lon} sky={p.weather?.sky ?? null} negative={p.negative} />}
+      {<Skyline lat={p.spot?.lat ?? 0} lon={p.spot?.lon ?? -160} sky={p.weather?.sky ?? null} negative={p.negative} />}
       {p.weather && <Backdrop weather={p.weather} />}
       <Flock />
       <div className="front">
@@ -70,24 +70,33 @@ export function Title(p: TitleProps) {
           </div>
           <div className="title-actions">
             <div className="menu">
-              {resume && <Btn big autoFocus onClick={() => p.onStart(p.resume!)}><Icon name="play" />{t("cont")}</Btn>}
-              {/* starting over erases saved levels, so it asks twice */}
-              <Btn big autoFocus={!resume} onClick={() => (resume && !sure ? setSure(true) : p.onNew())} onBlur={() => setSure(false)}>
-                {!resume && <Icon name="play" />}{sure ? t("eraseSure") : t("newGame")}
-              </Btn>
-              <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
-              <div className="row center">
-                <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
-                <Btn onClick={p.onCredits}>{t("creditsTitle")}</Btn>
-              </div>
+              {picking ? (
+                <>
+                  {(["easy", "quirky"] as Mode[]).map((m, n) => (
+                    <Btn key={m} big autoFocus={!n} onClick={() => p.onNew(m)}>
+                      {m === "easy" ? tr("EASY", "輕鬆") : tr("QUIRKY", "奇趣")}
+                    </Btn>
+                  ))}
+                  <p className="mode-note">{tr("EASY: the POSTman, pigeons and walk-ins help out.", "輕鬆：郵差、信鴿和訪客都來幫忙。")}</p>
+                  <p className="mode-note">{tr("QUIRKY: a proctored exam. On your own. No AI, no other tabs.", "奇趣：如同監考。全靠自己。沒有 AI，不准切換分頁。")}</p>
+                  {p.resume && <p className="mode-note">{tr("A new game replaces the save for that mode.", "開新遊戲會覆蓋該模式的存檔。")}</p>}
+                  <Btn onClick={() => setPicking(false)}>{t("back")}</Btn>
+                </>
+              ) : (
+                <>
+                  {p.resume && <Btn big autoFocus onClick={() => p.onResume(p.resume!)}><Icon name="play" />{t("cont")}</Btn>}
+                  <Btn big autoFocus={!p.resume} onClick={() => setPicking(true)}>
+                    {!p.resume && <Icon name="play" />}{t("newGame")}
+                  </Btn>
+                  <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
+                  <div className="row center">
+                    <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>
+                    <Btn onClick={p.onCredits}>{t("creditsTitle")}</Btn>
+                  </div>
+                </>
+              )}
             </div>
-            <div className="level-picks">
-              {LEVELS.map((lv, i) => (
-                <Btn key={lv.id} disabled={i >= p.unlocked} onClick={() => p.onStart(i)} title={lv.name[p.lang === "zh" ? 1 : 0]}>
-                  {i < p.unlocked ? lv.id : "?"}
-                </Btn>
-              ))}
-            </div>
+            <p className="mode-note">{tr("Nadir City", "納迪爾城")} · {nadirDate(1)[p.lang === "zh" ? 1 : 0]}</p>
           </div>
         </div>
         </Fit>
@@ -150,51 +159,6 @@ export function Customize({ lang, look, onChange, onDone }: { lang: Lang; look: 
             {t("random")}
           </Btn>
           <Btn big autoFocus onClick={onDone}>{t("done")}</Btn>
-        </div>
-      </div>
-      </Fit>
-    </div>
-  );
-}
-
-type SplashProps = {
-  lang: Lang;
-  look: Look;
-  index: number; // level about to be entered; LEVELS.length once the campaign is done
-  cleared?: { turns: number; steps: number };
-  onEnter: () => void;
-  onTitle: () => void;
-};
-
-export function Splash({ lang, look, index, cleared, onEnter, onTitle }: SplashProps) {
-  const t = (k: string, ...a: (string | number)[]) => translate(lang, k, ...a);
-  const level = LEVELS[index];
-  useEffect(() => sfx.splash(), []);
-  return (
-    <div className="front">
-      <Fit className="fill">
-      <div className="front-inner splash">
-        {cleared && (
-          <div className="cleared">
-            <p className="banner">{t("levelClear")}</p>
-            <p>{localize(t("score", cleared.turns, cleared.steps))}</p>
-          </div>
-        )}
-        {level ? (
-          <div className="title-card">
-            <p>{localize(t("level", level.id))}</p>
-            <h1 className="big-text"><PixelText text={level.name[lang === "zh" ? 1 : 0]} /></h1>
-          </div>
-        ) : (
-          <div className="title-card">
-            <h1 className="big-text"><PixelText text={t("complete")} /></h1>
-            <p>{t("completeText")}</p>
-          </div>
-        )}
-        <CharacterView look={look} walking n={3} dir={level ? "up" : "down"} />
-        <div className="row center">
-          {level && <Btn big autoFocus onClick={onEnter}><Icon name="play" />{t("enter")}</Btn>}
-          <Btn big={!level} autoFocus={!level} onClick={onTitle}><Icon name="home" />{t("menu")}</Btn>
         </div>
       </div>
       </Fit>

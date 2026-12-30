@@ -1,73 +1,48 @@
-# Matthew's Puzzle
+# I'm Feeling Lucky · 好手氣
 
-A black-and-white pixel maze puzzle. English and Traditional Chinese.
+A pixel puzzle about running a Knowledge Lender in Nadir City, 1980 Nadir Year
+(2027 Gregorian). English and Traditional Chinese. Grown out of Matthew's Puzzle.
 
-## Tech stack
+## The day
 
-- [Vite](https://vite.dev) 7
-- [React](https://react.dev) 19
-- [TypeScript](https://www.typescriptlang.org)
-- [Tailwind CSS](https://tailwindcss.com) 4
+Customers queue from 08:00 to 18:00. Look their question up in the Knowledge
+Books, the city map or your abacus, type the answer, and hand over the sheet.
+A question pays **N$** 1 to **N$** 20. Time passes only when you act (opening a
+book costs 10 **min**), and rent and wages are paid at closing. Hire help in the
+ledger and keep your name ahead of the other Lenders.
 
-The build is bundled into a single self-contained HTML file with
-`vite-plugin-singlefile`, so the production output runs with no server and no
-assets to host.
+- **Easy**: the POSTman, Query Pigeons and model-written walk-ins help.
+- **Quirky**: a proctored shift. No AI, no pigeons, no pasting; leaving the
+  window three times closes the shop. A web page cannot see a second device.
 
-## Prerequisites
+## Online services
 
-- Node.js 20.19+ or 22.12+ (required by Vite 7)
+Query Pigeons, the POSTman and some walk-in customers in Easy use keyless free
+models ([Pollinations](https://pollinations.ai), [LLM7](https://llm7.io)). They
+are rate limited and may vanish; everything has an offline fallback, and no
+customer depends on them. What you type to the POSTman or a pigeon may be sent
+to them. Weather comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0,
+free for non-commercial use), with place search falling back to Nominatim.
 
-## Getting started
+Festival customers follow both your device's date and Nadir's calendar. Lunar
+festival dates are listed in `src/game/nadir.ts` up to 2032.
+
+## Development
 
 ```bash
 npm install
-npm run dev      # start the dev server and open the printed URL
-npm run build    # produce dist/index.html (single-file build)
-npm run preview  # preview the production build locally
+npm run dev
+npm run build    # single self-contained dist/index.html
 ```
 
-## Project structure
-
 ```
-src/App.tsx    screens
-src/screens/   title and level
-src/ui/        books, executor, stations, menus
-src/game/      levels, rendering, words, text, audio
+src/screens/   title and the shop
+src/ui/        books, counter, map, chess, tools
+src/game/      rules, questions, city, text, audio
 src/assets/    Fusion Pixel Font (OFL 1.1) and the bold face derived from it
-scripts/       builds the bold face
+scripts/       builds the bold face (used for unit symbols)
 ```
 
 ## License
 
 MIT. See [LICENSE](./LICENSE).
-
-## The Postman and the abacus
-
-Every level has a Postman (POSTman: Positioned Ordinary Stationary Trustee) in
-his own room. Hand him a typed sheet with the Interactor. Common questions are
-answered offline; others go to the same free models as the pigeons, and replies
-that would give away the door are dropped.
-
-The backpack always holds an abacus with 15 whole-number lines and 10 fraction
-lines, 10 beads each.
-
-The free model endpoints are rate limited (Pollinations currently allows one
-reply every 45 seconds per network), so a pigeon may take a while.
-
-## Query Pigeons
-
-Arithmetic and unit conversions are solved in the browser. Other questions go to
-Pollinations.AI, then LLM7 (rate-limited, no uptime guarantee).
-
-## Saving
-
-Settings, character and unlocked levels live in `localStorage`, as does the
-unfinished state of each level. Restarting a level or starting a new campaign
-clears the level state.
-
-## Weather
-
-The welcome screen draws the local weather using
-[Open-Meteo](https://open-meteo.com) (CC BY 4.0). The location comes from the
-browser or from a place chosen in Setup; place search falls back to
-OpenStreetMap Nominatim.

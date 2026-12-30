@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { setMix, unlockAudio } from "./game/audio";
-import { LEVELS } from "./game/levels";
 import { load, store, type Save, type Settings } from "./game/settings";
 import { setUnit } from "./ui/drag";
 import { setHands } from "./ui/hands";
 import { clearRun, hasRun } from "./game/run";
+import type { Mode } from "./game/shop";
 import { useWeather } from "./game/weather";
 import { setNumberStyle, styleFor, useCountry } from "./game/locale";
 import { translate } from "./game/i18n";
@@ -12,14 +12,11 @@ import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
 import Credits from "./ui/Credits";
 import Caret from "./ui/Caret";
-import LevelScreen from "./screens/Level";
-import { Customize, Splash, Title } from "./screens/Front";
+import ShopScreen from "./screens/Shop";
+import { Customize, Title } from "./screens/Front";
 
-type Screen =
-  | { name: "title" }
-  | { name: "customize" }
-  | { name: "splash"; index: number; cleared?: { turns: number; steps: number } }
-  | { name: "level"; index: number; attempt: number };
+type Screen = { name: "title" } | { name: "customize" } | { name: "shop"; mode: Mode; attempt: number };
+const RUN: Record<Mode, number> = { easy: 10, quirky: 11 };
 
 // The white arrow, pixel by pixel. A black rim is added around it, so it shows
 // on white as well as on black.
@@ -67,7 +64,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: "title" });
   const [modal, setModal] = useState<"setup" | "credits" | null>(null);
   const [layout, setLayout] = useState(measure);
-  const { settings, look, unlocked } = save;
+  const { settings, look } = save;
   const lang = settings.lang;
   const sky = useWeather(settings.place);
   const [owl, setOwl] = useNightOwl();
@@ -80,7 +77,7 @@ export default function App() {
   }, [settings]);
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
-    document.title = lang === "zh" ? "馬修的謎題" : "Matthew's Puzzle";
+    document.title = lang === "zh" ? "好手氣" : "I'm Feeling Lucky";
   }, [lang]);
   useEffect(() => {
     let width = window.innerWidth;
@@ -112,18 +109,16 @@ export default function App() {
 
   const change = (s: Partial<Settings>) => setSave((v) => ({ ...v, settings: { ...v.settings, ...s } }));
   const toTitle = () => setScreen({ name: "title" });
-  const splash = (index: number) => setScreen({ name: "splash", index });
-  const enter = (index: number) => {
-    setSave((v) => ({ ...v, last: index }));
-    setScreen({ name: "level", index, attempt: Date.now() });
+  const enter = (mode: Mode) => {
+    setSave((v) => ({ ...v, last: RUN[mode] }));
+    setScreen({ name: "shop", mode, attempt: Date.now() });
   };
-  const newCampaign = () => {
-    LEVELS.forEach((_, i) => clearRun(i));
-    setSave((v) => ({ ...v, last: 0 }));
-    splash(0);
+  const newGame = (mode: Mode) => {
+    clearRun(RUN[mode]);
+    enter(mode);
   };
-  const last = Math.min(save.last ?? unlocked - 1, LEVELS.length - 1);
-  const resume = unlocked > 1 || hasRun(last) ? last : null;
+  const last: Mode = save.last === RUN.quirky ? "quirky" : "easy";
+  const resume = hasRun(RUN[last]) ? last : null;
 
   return (
     <div className={settings.invert ? "root negative" : "root"} onContextMenu={(e) => e.preventDefault()}>
@@ -133,40 +128,30 @@ export default function App() {
         <Title
           lang={lang}
           look={look}
-          unlocked={Math.min(unlocked, LEVELS.length)}
           resume={resume}
           weather={sky.weather}
           spot={sky.spot}
           negative={settings.invert}
           where={typeof settings.place === "string" ? translate(lang, "yourPlace") : settings.place.name}
-          onStart={splash}
-          onNew={newCampaign}
+          onResume={enter}
+          onNew={newGame}
           onCustomize={() => setScreen({ name: "customize" })}
           onSetup={() => setModal("setup")}
           onCredits={() => setModal("credits")}
         />
       )}
       {screen.name === "customize" && <Customize lang={lang} look={look} onChange={(l) => setSave((v) => ({ ...v, look: l }))} onDone={toTitle} />}
-      {screen.name === "splash" && (
-        <Splash key={screen.index} lang={lang} look={look} index={screen.index} cleared={screen.cleared} onEnter={() => enter(screen.index)} onTitle={toTitle} />
-      )}
-      {screen.name === "level" && (
-        <LevelScreen
+      {screen.name === "shop" && (
+        <ShopScreen
           key={screen.attempt}
-          index={screen.index}
+          mode={screen.mode}
           settings={settings}
           look={look}
           layout={layout}
           paused={modal !== null || owl !== null}
           onMenu={toTitle}
-          onRestart={() => enter(screen.index)}
+          onRestart={() => enter(screen.mode)}
           onSetup={() => setModal("setup")}
-          onWin={(stats) => {
-            const next = screen.index + 1;
-            setSave((v) => ({ ...v, last: Math.min(next, LEVELS.length - 1), unlocked: Math.max(v.unlocked, Math.min(next + 1, LEVELS.length)) }));
-            setModal(null);
-            setScreen({ name: "splash", index: next, cleared: stats });
-          }}
         />
       )}
       {modal === "credits" && <Credits lang={lang} onClose={() => setModal(null)} />}

@@ -1,57 +1,29 @@
-// The Wiki book. Facts only: working things out is the game.
+// The Wiki book, now an almanac of Nadir. Facts only: working things out is the game.
 import type { Lang } from "./i18n";
 
-export type WikiPage = { title: string; body?: string[]; sprites?: string[] };
-
-export const SPRITE_DESC: Record<Lang, Record<string, string>> = {
-  en: {
-    Mover: "Moves on foot.",
-    Feeler: "Feels what it touches.",
-    Looker: "Looks at what is in front.",
-    Interactor: "Interacts with what is in front.",
-    Rememberer: "Remembers the words you pick.",
-    Retriever: "Retrieves the result in mind.",
-    Forgetter: "Forgets the marked spaces.",
-    Adder: "Adds a + b, from -20 to 20.",
-    Subtractor: "Subtracts a − b, from -20 to 20.",
-    Multiplier: "Multiplies a × b, from -20 to 20.",
-    Divider: "Divides a ÷ b, from -20 to 20.",
-    Answerer: "Answers with the marked spaces.",
-    Knocker: "Knocks.",
-    Kicker: "Kicks.",
-  },
-  zh: {
-    Mover: "用雙腳移動。",
-    Feeler: "以觸覺得知碰到什麼。",
-    Looker: "觀看眼前。",
-    Interactor: "與眼前的東西互動。",
-    Rememberer: "記憶你選的詞。",
-    Retriever: "取回心中的答案。",
-    Forgetter: "遺忘已標記的格子。",
-    Adder: "相加 a + b，範圍 -20 到 20。",
-    Subtractor: "相減 a − b，範圍 -20 到 20。",
-    Multiplier: "相乘 a × b，範圍 -20 到 20。",
-    Divider: "相除 a ÷ b，範圍 -20 到 20。",
-    Answerer: "回答標記的格子。",
-    Knocker: "敲擊一下。",
-    Kicker: "踢擊一下。",
-  },
-};
-
-const A = ["Mover", "Feeler", "Looker", "Interactor", "Rememberer", "Retriever", "Forgetter"];
-const B = ["Adder", "Subtractor", "Multiplier", "Divider", "Answerer", "Knocker", "Kicker"];
+export type WikiPage = { title: string; body: string[] };
 
 export const WIKI: Record<Lang, WikiPage[]> = {
   en: [
-    { title: "HOW TO PLAY", body: ["Escape the maze.", "The mind holds 8 entries.", "It works sums from -20 to 20.", "Each level has 2 pigeons. They carry typed sheets of up to 50 characters.", "From level 2, you get 30 moves.", "Every level has a Postman in his own room. Use Interactor to hand him a typed sheet.", "Your backpack holds an abacus: 15 whole lines, 10 fraction lines, 10 beads each."] },
-    { title: "BUTTONS", body: ["Move with arrow keys, WASD or a swipe.", "Press a word once for the word alone. Press twice quickly to keep its punctuation and symbols.", "Press Q or drag onto the map to put an item down.", "Press Esc to shut a panel.", "On touch screens, hold before dragging."] },
-    { title: "SPRITE LIST 1", sprites: A },
-    { title: "SPRITE LIST 2", sprites: B },
+    { title: "THE LENDER", body: ["Serve customers from 08:00 to 18:00.", "A question earns N$ 1 to N$ 20.", "Type the answer and hand over the sheet. Give the unit too.", "You may refuse any customer.", "Rent and wages are paid each evening.", "The POSTman is your partner."] },
+    { title: "BUTTONS", body: ["Move with arrow keys, WASD, a swipe, or tap a spot.", "Press a word once for the word alone. Press twice quickly to keep its punctuation and symbols.", "REMEMBER keeps picked words. Tap a memory slot to mark it.", "Press Esc to shut a panel.", "Opening a book takes 10 min of the day."] },
+    { title: "NADIR", body: ["The Republic of Nadir is a city-state.", "It was founded by Ada Nadir.", "Its money is the Nadir Dollar, N$.", "The Lenders' Guild was formed in 1931.", "Nadir Year 1980 began on a Friday.", "POSTman: Positioned Ordinary Stationary Trustee."] },
+    { title: "NATURE", body: ["Water freezes at 0 °C and boils at 100 °C.", "Mercury is the planet closest to the Sun.", "Jupiter is the largest planet.", "Spiders have 8 legs. Hens have 2. Goats have 4.", "Plants take in carbon dioxide.", "A kilogram of anything weighs the same as a kilogram of anything else."] },
+    { title: "CALENDAR", body: ["April, June, September and November have 30 days.", "February has 28 days, and 29 in leap years.", "1980, Nadir reckoning, is not a leap year.", "The other months have 31 days."] },
+    { title: "FESTIVALS", body: ["Deepavali is the festival of lights.", "Eid al-Fitr ends the fasting month of Ramadan.", "Christmas is on 25 December. Rudolph joins 8 other reindeer.", "Mid-Autumn is for mooncakes and lanterns.", "Chinese New Year opens a new zodiac year."] },
+    { title: "ZODIAC", body: ["Nadir Year 1979: Horse.", "1980: Goat.", "1981: Monkey.", "1982: Rooster.", "1983: Dog.", "1984: Pig.", "1985: Rat. Then Ox, Tiger, Rabbit, Dragon, Snake."] },
+    { title: "PASTIMES", body: ["A chessboard has 64 squares.", "A bishop stays on one colour.", "A violin has 4 strings.", "Radios speak but do not listen."] },
+    { title: "MARGINS", body: ["Someone has pencilled: \"He pays in exact change.\"", "\"Do not sell him the neighbours.\"", "\"Page forty was here yesterday.\"", "\"The last borrower answered everything.\""] },
   ],
   zh: [
-    { title: "玩法", body: ["逃出迷宮。", "心智可放 8 筆。", "能計算 -20 到 20。", "每關有 2 隻信鴿，可攜帶 50 字元內的打字稿。", "第 2 關起有 30 次行動。", "每一關都有一位郵差待在自己的房間。用互動者把打字稿交給他。", "背包裡有一把算盤：整數 15 桿、小數 10 桿，每桿 10 珠。"] },
-    { title: "按鍵", body: ["用方向鍵、WASD 或滑動來移動。", "點一下詞語只取詞本身；快速點兩下會連同標點符號一起取。", "按 Q 或拖到地圖上，即可放下物品。", "按 Esc 收起面板。", "觸控螢幕請先按住再拖。"] },
-    { title: "精靈表一", sprites: A },
-    { title: "精靈表二", sprites: B },
+    { title: "知識行", body: ["每天 08:00 到 18:00 招呼客人。", "一條問題收 N$ 1 到 N$ 20。", "打出答案再交出紙張。單位也要寫。", "任何客人你都可以拒絕。", "每晚結付房租和工錢。", "郵差是你的夥伴。"] },
+    { title: "按鍵", body: ["用方向鍵、WASD、滑動或點地板來移動。", "點一下詞語只取詞本身；快速點兩下會連同標點符號一起取。", "「記憶」保存所選的詞。點記憶格即可標記。", "按 Esc 收起面板。", "翻開一本書花掉一天裡的 10 min。"] },
+    { title: "納迪爾", body: ["納迪爾共和國是一個城邦。", "由艾達・納迪爾建立。", "貨幣是納迪爾元 N$。", "知識行公會成立於 1931 年。", "納迪爾紀年 1980 年從星期五開始。", "POSTman：定點平凡駐守受託人。"] },
+    { title: "自然", body: ["水在 0 °C 結冰，100 °C 沸騰。", "水星離太陽最近。", "木星是最大的行星。", "蜘蛛有八條腿。雞有兩條。山羊有四條。", "植物吸收二氧化碳。", "一公斤的任何東西，和一公斤的另一樣一樣重。"] },
+    { title: "曆法", body: ["四、六、九、十一月有 30 天。", "二月有 28 天，閏年 29 天。", "納迪爾紀年 1980 年不是閏年。", "其餘月份有 31 天。"] },
+    { title: "節日", body: ["屠妖節又稱光明節。", "開齋節結束齋戒月。", "聖誕節在 12 月 25 日。魯道夫加上另外八隻馴鹿。", "中秋節吃月餅、提燈籠。", "農曆新年開啟新的生肖年。"] },
+    { title: "生肖", body: ["納迪爾紀年 1979：馬。", "1980：羊。", "1981：猴。", "1982：雞。", "1983：狗。", "1984：豬。", "1985：鼠。其後是牛、虎、兔、龍、蛇。"] },
+    { title: "消遣", body: ["西洋棋盤有 64 格。", "主教只走一種顏色。", "小提琴有四根弦。", "收音機只說話，不聽話。"] },
+    { title: "頁邊", body: ["有人用鉛筆寫：「他付錢從不找零。」", "「別把鄰居賣給他。」", "「昨天這裡還有第四十頁。」", "「上一位借書人什麼都回答。」"] },
   ],
 };

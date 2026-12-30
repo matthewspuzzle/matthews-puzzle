@@ -3,14 +3,12 @@ import { bookName, translate, type Lang } from "../game/i18n";
 import { ONE, SIGN, compute, format, type Op } from "../game/num";
 import { localize } from "../game/locale";
 import { sfx } from "../game/audio";
-import data from "../game/original.json";
-import { SPRITE_DESC, WIKI } from "../game/wiki";
-import { spriteName } from "../game/i18n";
+import { WIKI } from "../game/wiki";
 import Fit from "./Fit";
 import Num from "./Num";
 import { onTallPage, useWholeRows } from "./rows";
 import Hands from "./scenes/Hands";
-import { Art, Btn, Icon, Words, cx, type PickFn } from "./kit";
+import { Btn, Icon, Words, cx, type PickFn } from "./kit";
 
 export type PageState = { stepA: bigint; stepB: bigint; row: bigint; entry: bigint };
 export const newPage = (): PageState => ({ stepA: ONE, stepB: ONE, row: 0n, entry: 1n });
@@ -224,7 +222,6 @@ export default function Book(p: Props) {
   );
 }
 
-const icons = data.icons as Record<string, string[]>;
 
 type WikiProps = {
   lang: Lang;
@@ -267,12 +264,6 @@ export function WikiBook(p: WikiProps) {
       <div className="leaf scroll" key={i}>
         {page && <h3>{page.title}</h3>}
         {page?.body?.map((line, n) => <Words prose key={line} text={line} id={`wiki${i}.${n}`} picked={p.picked} onPick={p.onPick} />)}
-        {page?.sprites?.map((name) => (
-          <article key={name} className="entry">
-            <h4><Art rows={icons[name]} /><span>{spriteName(p.lang, name)}</span></h4>
-            <Words prose text={SPRITE_DESC[p.lang][name]} id={`wiki-${name}`} picked={p.picked} onPick={p.onPick} />
-          </article>
-        ))}
       </div>
     );
   };

@@ -132,7 +132,18 @@ const EXTRA: Record<string, Pair> = {
 
 const SPRITES_EXTRA = data.sprites as Record<Lang, Record<string, string>>;
 
+// Lines the Lender words differently from the maze it grew out of.
+const LENDER: Record<string, Pair> = {
+  title: ["I'M FEELING LUCKY", "好手氣"],
+  postmanHello: ["Partner! Hand me a typed sheet and I will write back.", "夥伴！把打字稿交給我，我會回信給你。"],
+  postmanRole: ["Positioned Ordinary Stationary Trustee", "定點平凡駐守受託人"],
+  dropBook: ["TO SHELF", "放回書架"],
+  owlBody: ["The time is {0}. Nadir will wait for you, and sleepy Lenders sell wrong answers. Time for bed.", "現在時間是{0}。納迪爾會等你回來，昏沉的老闆容易賣錯答案。該上床了。"],
+  gameOver: ["GAME ENDED", "遊戲落幕"],
+};
+
 export function translate(lang: Lang, key: string, ...args: (string | number)[]): string {
+  if (LENDER[key]) return args.reduce<string>((acc, v, i) => acc.replace(`{${i}}`, String(v)), LENDER[key][lang === "zh" ? 1 : 0]);
   const base = (data[lang] as Record<string, string>)[key];
   const s = base ?? EXTRA[key]?.[lang === "zh" ? 1 : 0] ?? key;
   return args.reduce<string>((acc, v, i) => acc.replace(`{${i}}`, String(v)), s);

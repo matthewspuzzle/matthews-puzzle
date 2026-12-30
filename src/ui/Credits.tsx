@@ -4,7 +4,7 @@ import { Window } from "./kit";
 
 const ROWS: Record<Lang, [string, string][]> = {
   en: [
-    ["Game", "Copyright (c) 2026 Matthew's Puzzle. Released under the MIT License."],
+    ["Game", "Copyright (c) 2026 I'm Feeling Lucky. Released under the MIT License."],
     ["Concept", "Matthew"],
     ["Font", "Fusion Pixel by TakWolf. Copyright (c) 2022 TakWolf. SIL Open Font License 1.1."],
     ["Title font", "Alagard by Hewett Tsoi (dafont.com/alagard.font). Used with credit."],
@@ -13,7 +13,7 @@ const ROWS: Record<Lang, [string, string][]> = {
     ["Place search", "Open-Meteo.com and © OpenStreetMap contributors"],
   ],
   zh: [
-    ["遊戲", "Copyright (c) 2026 Matthew's Puzzle。以 MIT 授權條款發布。"],
+    ["遊戲", "Copyright (c) 2026 I'm Feeling Lucky。以 MIT 授權條款發布。"],
     ["構想", "Matthew"],
     ["字型", "TakWolf 製作的縫合像素字型。Copyright (c) 2022 TakWolf。SIL Open Font License 1.1。"],
     ["標題字型", "Hewett Tsoi 製作的 Alagard 像素字型（dafont.com/alagard.font），標示作者後使用。"],

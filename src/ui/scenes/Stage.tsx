@@ -19,6 +19,18 @@ export const dither = (g: G, x: number, y: number, w: number, h: number, c: stri
   for (let j = y; j < y + h; j++) for (let i = x + ((x + j) & 1); i < x + w; i += 2) px(g, i, j, 1, 1, c);
 };
 
+// the scenes were drawn in black and white; give them Nadir's night colours
+function tint(g: G, w: number, h: number) {
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128 || d[i] !== d[i + 1] || d[i] !== d[i + 2]) continue;
+    const c = d[i] > 200 ? [191, 239, 255] : d[i] < 40 ? [11, 6, 32] : [122, 100, 190];
+    d.set(c, i);
+  }
+  g.putImageData(img, 0, 0);
+}
+
 export default function Stage({ w, h, draw, label, className }: { w: number; h: number; draw: (g: G, t: number) => void; label?: string; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const fn = useRef(draw);
@@ -29,6 +41,7 @@ export default function Stage({ w, h, draw, label, className }: { w: number; h: 
     const paint = () => {
       g.clearRect(0, 0, w, h);
       fn.current(g, still ? 0 : performance.now());
+      tint(g, w, h);
     };
     paint();
     const timer = window.setInterval(paint, 70);

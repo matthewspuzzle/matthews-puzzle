@@ -5,11 +5,12 @@ import { LANDMARKS, cityAt, type Pen } from "../game/skyline";
 import type { Sky } from "../game/weather";
 import { unit } from "./drag";
 
-const LIGHTS = ["#ffd83d", "#ff9d2e", "#ffffff", "#b9dcff"];
+const LIGHTS = ["#ffe45e", "#ff4fd8", "#35f0ff", "#8dff6a"];
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return x - Math.floor(x);
 };
+const NADIR = { id: "nadir", marks: ["taipei101", "shtower", "pearl"] } as NonNullable<ReturnType<typeof cityAt>>;
 const night = () => {
   const h = new Date().getHours();
   return h >= 18 || h < 6;
@@ -17,7 +18,8 @@ const night = () => {
 
 export default function Skyline({ lat, lon, sky, negative }: { lat: number; lon: number; sky: Sky | null; negative: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const city = cityAt(lat, lon);
+  // an unknown spot, or none, shows Nadir's own towers
+  const city = cityAt(lat, lon) ?? NADIR;
 
   useEffect(() => {
     if (!city) return;
@@ -97,13 +99,13 @@ export default function Skyline({ lat, lon, sky, negative }: { lat: number; lon:
       if (!W || !H) return;
       const dark = night();
       const t = still ? 0 : Math.floor(performance.now() / 1600);
-      // greys follow the weather: paler when clear, sunk into the murk otherwise
-      let [far, front] = dark ? ["#242424", "#3d3d3d"] : ["#383838", "#636363"];
-      if (sky === "overcast" || sky === "rain" || sky === "drizzle") [far, front] = dark ? ["#202020", "#363636"] : ["#2e2e2e", "#505050"];
-      if (sky === "storm") [far, front] = ["#1c1c1c", "#333333"];
-      if (sky === "fog") [far, front] = ["#2a2a2a", "#404040"];
-      // the negative setting puts the city on white paper
-      if (negative) [far, front] = dark ? ["#8a8a8a", "#5c5c5c"] : ["#d2d2d2", "#ababab"];
+      // neon by night; the colours sink into the murk with the weather
+      let [far, front] = dark ? ["#24144f", "#3a1c78"] : ["#35207a", "#5a2fa8"];
+      if (sky === "overcast" || sky === "rain" || sky === "drizzle") [far, front] = dark ? ["#1c1440", "#2c2064"] : ["#2a2060", "#433590"];
+      if (sky === "storm") [far, front] = ["#181038", "#2a1c5c"];
+      if (sky === "fog") [far, front] = ["#2a2450", "#453c74"];
+      // swapped colours put the city on pale paper
+      if (negative) [far, front] = dark ? ["#9a88d8", "#6a52c0"] : ["#d8ccff", "#b09ce8"];
       g.clearRect(0, 0, W, H);
       for (let y = 0; y < H; y++)
         for (let x = 0; x < W; x++) {
@@ -112,7 +114,7 @@ export default function Skyline({ lat, lon, sky, negative }: { lat: number; lon:
           // fog thins the upper storeys away
           if (sky === "fog" && y < H * 0.55 && (x + y) % 2) continue;
           const roof = y === 0 || !mask[(y - 1) * W + x];
-          g.fillStyle = sky === "snow" && roof ? (negative ? "#8c8c8c" : "#c4c4c4") : v === 2 ? front : far;
+          g.fillStyle = sky === "snow" && roof ? (negative ? "#7a68c0" : "#cfe6ff") : v === 2 ? front : far;
           g.fillRect(x, y, 1, 1);
           // windows: a regular grid, kept off the outline
           const inside = x % 3 === 1 && y % 4 === 2 && mask[y * W + x - 1] === v && mask[y * W + x + 1] === v && !roof;
@@ -123,7 +125,7 @@ export default function Skyline({ lat, lon, sky, negative }: { lat: number; lon:
             const turn = hash(id + 3) > 0.92 ? Math.floor((t + hash(id) * 9) / 3) : 0;
             if (hash(id + turn * 13) > 0.52) continue;
             g.fillStyle = LIGHTS[Math.floor(hash(id + 17) * LIGHTS.length)];
-          } else g.fillStyle = negative ? "#efefef" : "#2a2a2a";
+          } else g.fillStyle = negative ? "#f3efff" : "#1f8fb8";
           g.fillRect(x, y, 1, 1);
         }
     };

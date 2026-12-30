@@ -685,3 +685,101 @@ input, textarea { caret-color: transparent !important; }
 .numeral:not(.barred) + .numeral.barred { margin-left: var(--u); }
 /* a barred numeral is taller than the number it answers: keep them on one baseline */
 .number-book .eq { align-items: baseline; }
+
+/* ============================================================
+   I'm Feeling Lucky: neon Nadir. The shapes above are unchanged;
+   these rules give them colour and lay out the shop.
+   ============================================================ */
+:root { --bg: #0b0620; --fg: #e9f6ff; --ibg: #35f0ff; --ifg: #0b0620; --neon: #35f0ff; --hot: #ff4fd8; --sun: #ffe45e; --ok: #8dff6a; --page: #ead9ac; --ink: #24160a; }
+html, body { background: #0b0620; }
+.root.negative { --bg: #f3efff; --fg: #1b0f45; --ibg: #1b0f45; --ifg: #f3efff; --neon: #5a2bd6; --hot: #b0127e; --sun: #8a5a00; --ok: #11703a; --page: #05030f; --ink: #f3efff; }
+/* the art is in colour now, so swapping colours no longer flips it */
+.negative canvas, .negative .hand, .negative .held-tool { filter: none; }
+.negative .stage-floor canvas, .negative .mirror canvas { filter: invert(); }
+
+.px-btn:not(:disabled):not(:active) { box-shadow: 0 calc(var(--u) * -1) var(--neon), 0 var(--u) var(--neon), calc(var(--u) * -1) 0 var(--neon), var(--u) 0 var(--neon), 0 calc(var(--u) * 3) var(--neon); }
+.window-bar .px-btn:not(:active) { --neon: var(--hot); }
+.window, .title-card { border-color: var(--neon); }
+.top { border-bottom-color: var(--hot); }
+.stage-floor { border-bottom-color: var(--hot); }
+h2, h3, .banner, .nameplate > p:first-child { color: var(--sun); }
+.window-bar h2 { color: inherit; }
+.card { border-color: var(--neon); }
+.card.bubble { box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 var(--hot); }
+.slot.full { border-color: var(--sun); }
+.sky-caption { color: #9d8fd0; }
+
+/* books and sheets: parchment and ink */
+.book, .paper { --bg: var(--page); --fg: var(--ink); --ibg: var(--ink); --ifg: var(--page); --neon: #7a3b12; --sun: var(--ink); background-color: var(--page); color: var(--ink); }
+.typed-sheet { --bg: var(--ink); --fg: var(--page); --ibg: var(--ink); --ifg: var(--page); }
+.book h2, .book h3 { color: var(--ink); }
+.easel { --fg: var(--neon); }
+.easel .drawing-now, .drawing, .thumb { color: var(--ink); }
+.drawing, .thumb { background: var(--page); }
+.thumb { width: calc(var(--u) * 48); height: auto; aspect-ratio: 1; }
+.held-tool { color: #fff; }
+
+/* abacus and typewriter */
+.abacus { --fg: var(--neon); }
+.abacus .bead { background: var(--sun); }
+.abacus .bead.mid { background: var(--hot); box-shadow: none; }
+.key { box-shadow: inset 0 0 0 var(--u) var(--neon), 0 calc(var(--u) * 2) var(--hot); }
+
+/* ---------- the shop ---------- */
+.brand { color: var(--hot); }
+.turn { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: calc(var(--u) * 8); }
+.clock { color: var(--neon); }
+.till { color: var(--sun); }
+.shop-floor { display: flex; align-items: center; justify-content: center; }
+.shop-floor canvas { position: absolute; max-width: 100%; touch-action: none; }
+.wide .stage .shop-floor { flex: 1 0 calc(var(--u) * 140); }
+.stack .stage .shop-floor { flex: none; height: max(calc(var(--u) * 100), min(52dvh, 76vw)); }
+.side { display: flex; flex-direction: column; gap: calc(var(--u) * 6); padding: calc(var(--u) * 6); min-width: 0; }
+.wide .side { flex: 0 0 min(42%, calc(var(--u) * 220)); overflow-y: auto; border-right: var(--u) solid var(--neon); }
+.stack .side { flex: none; }
+.side > * { flex: none; }
+.stack .board { overflow-x: hidden; }
+.queue .row { flex-wrap: nowrap; }
+.queue .row > :first-child { min-width: 0; }
+.queue .row > :last-child { flex: none; }
+.queue .row.center { flex-wrap: wrap; }
+.queue .row.center > * { flex: initial; }
+.hurry { color: var(--hot); }
+.stations { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, calc(var(--u) * 92)), 1fr)); gap: calc(var(--u) * 3); }
+.stations .px-btn { max-width: none; }
+.stations .px-btn.calls { --neon: var(--sun); color: var(--sun); }
+.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 96)), 1fr)); gap: calc(var(--u) * 6); }
+.tome { max-width: none; }
+.tome .px-face { flex-direction: column; justify-content: flex-start; height: 100%; padding-block: calc(var(--u) * 4); }
+.verdict.good { --neon: var(--ok); }
+.verdict.bad { --neon: var(--hot); }
+.row.mine { color: var(--sun); }
+.festive { color: var(--hot); }
+.bulletin, .festive, .mode-note { max-width: calc(var(--u) * 240); text-align: center; text-wrap: balance; }
+.mode-note { color: var(--neon); }
+.end .splash { gap: calc(var(--u) * 7); }
+
+.city { align-self: center; width: min(100%, calc(var(--u) * 500)); border: var(--u) solid var(--neon); }
+.city canvas { width: 100%; height: auto; touch-action: pan-y; }
+.swatch { flex: none; width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+
+.chess { align-self: center; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(100%, calc(var(--u) * 192), 52dvh); border: calc(var(--u) * 2) solid var(--neon); }
+.sq { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; }
+.sq .art { max-width: 90%; height: auto !important; }
+.sq.light { background: #5640a8; }
+.sq.dark { background: #1b1041; }
+.sq.last { background: #7a2a78; }
+.sq.from { background: #8a7410; }
+.sq.can { box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--ok); }
+.sq.white { color: #fff; }
+.sq.black { color: #ff4fd8; filter: drop-shadow(var(--u) var(--u) #05030f); }
+
+@media (max-height: 520px) {
+  .wide .stage .shop-floor { flex-basis: calc(var(--u) * 110); }
+  .end .splash { gap: calc(var(--u) * 4); }
+}
+
+/* the Executor that shared the screen is gone: the floor takes what it needs, and a tall screen scrolls */
+.game.stack .board { overflow-y: auto; overflow-x: hidden; }
+.game.stack .stage { flex: none; }
+.game.wide .stage { overflow-y: auto; }

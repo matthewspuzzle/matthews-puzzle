@@ -7,7 +7,8 @@ export type Span = [start: number, end: number];
 
 const ALL = new Set<string>();
 for (const c of CATEGORIES) for (const v of variants(c)) for (const l of ["en", "zh"] as const) ALL.add(symbol(v, l));
-["℃", "℉"].forEach((s) => ALL.add(s));
+// N$, the Nadir Dollar, is set in bold like any other unit
+["℃", "℉", "N$"].forEach((s) => ALL.add(s));
 // micro typed with the Greek letter (μ) is the same symbol as with the micro sign (µ)
 for (const s of [...ALL]) if (s.includes("µ")) ALL.add(s.replace("µ", "μ"));
 const LONGEST = Math.max(...[...ALL].map((s) => s.length));
@@ -15,7 +16,7 @@ const LONGEST = Math.max(...[...ALL].map((s) => s.length));
 /** Symbols that cannot be mistaken for a word or a letter, so they need no number in front. */
 const PLAIN = new Set((
   "mm cm km µm μm nm mg kg µg μg °C °F ℃ ℉ m² m³ cm² cm³ km² km³ mm² mm³ m/s km/h m/s² mph ft ft² ft³ lb oz " +
-  "Hz kHz MHz GHz mL µL kPa MPa hPa kWh kcal kB MB GB TB KiB MiB GiB Å ppm ppb ‰ % °"
+  "N$ Hz kHz MHz GHz mL µL kPa MPa hPa kWh kcal kB MB GB TB KiB MiB GiB Å ppm ppb ‰ % °"
 ).split(" "));
 
 /** Symbols that are English words too: a number must lead, and no further word may follow. */

@@ -70,7 +70,7 @@ export default function PixelText({ text, shadow }: Props) {
     lines.forEach((l, i) => g.fillText(l, Math.floor((base.width - width(l)) / 2), 12 + i * LINE));
     const grid = fromCanvas(base);
     // hard edges only: every pixel is on or off
-    grid.d = grid.d.map((p) => (p >>> 24 > 110 ? rgb(0xffffff) : 0));
+    grid.d = grid.d.map((p) => (p >>> 24 > 110 ? rgb(0xff4fd8) : 0));
     // trim the blank rows above and below the ink, so a heading takes no spare room
     const rows = Array.from({ length: grid.h }, (_, y) => grid.d.subarray(y * grid.w, (y + 1) * grid.w).some(Boolean));
     const top = Math.max(0, rows.indexOf(true));
@@ -84,7 +84,7 @@ export default function PixelText({ text, shadow }: Props) {
     out.style.height = `calc(var(--u) * ${out.height})`;
     const o = out.getContext("2d")!;
     if (shadow) {
-      o.drawImage(toCanvas({ ...big, d: big.d.map((p) => (p ? rgb(0x666666) : 0)) }), off, off);
+      o.drawImage(toCanvas({ ...big, d: big.d.map((p) => (p ? rgb(0x3b2a8a) : 0)) }), off, off);
     }
     o.drawImage(art, 0, 0);
   }, [text, font, shadow, room, ready]);

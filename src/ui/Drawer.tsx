@@ -65,7 +65,7 @@ export default function Drawer(p: Props) {
   const paint = () => {
     const g = canvas.current!.getContext("2d")!;
     const grid = sheetGrid(px.current);
-    grid.d = grid.d.map((v) => rgb(v ? 0xffffff : 0x000000));
+    grid.d = grid.d.map((v) => rgb(v ? 0x24160a : 0xead9ac));
     g.drawImage(toCanvas(enlarge(grid, SCALE)), 0, 0);
   };
   useEffect(paint, []);
