@@ -1,20 +1,16 @@
 // Keeps a panel inside the space it has. Nothing happens while the content fits;
-// when it would overflow, spacing tightens first, then the panel steps down.
-// A step is a whole number of device pixels per game pixel, so pixels stay square
-// and equal; if no step is small enough, the parent scrolls.
-import { unit } from "./drag";
+// when it would overflow, spacing tightens, then tightens again. Text is never
+// scaled, so every letter in the game is the same size; past that, it scrolls.
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
   className?: string;
-  /** Smallest zoom. Below it, an inner `.scroll` parent takes over. */
-  min?: number;
   /** Height on offer. Defaults to the box's own height. */
   room?: (box: HTMLElement) => number;
 };
 
-export default function Fit({ children, className, min = 0.7, room }: Props) {
+export default function Fit({ children, className, room }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const roomRef = useRef(room);
@@ -24,23 +20,14 @@ export default function Fit({ children, className, min = 0.7, room }: Props) {
     const b = box.current;
     const el = inner.current;
     if (!b || !el) return;
-    const style = el.style as CSSStyleDeclaration & { zoom: string };
-    b.classList.remove("compact");
-    style.zoom = "1";
+    b.classList.remove("compact", "packed");
     const space = roomRef.current ? roomRef.current(b) : b.clientHeight;
     if (space <= 0) return;
     const fits = () => el.getBoundingClientRect().height <= space + 0.5 && el.scrollWidth <= el.clientWidth + 1;
     if (fits()) return;
     b.classList.add("compact");
-    if (fits()) return;
-    const whole = Math.round(unit * (window.devicePixelRatio || 1));
-    for (let k = whole - 1; k >= 1 && k / whole >= min; k--) {
-      style.zoom = String(k / whole);
-      if (fits()) return;
-    }
-    // nothing small enough: keep the smallest step allowed, or full size
-    if (style.zoom !== "1" && !roomRef.current) style.zoom = "1";
-  }, [min]);
+    if (!fits()) b.classList.add("packed");
+  }, []);
 
   // before paint, so a change in content never shows an overflowing frame
   useLayoutEffect(fit);

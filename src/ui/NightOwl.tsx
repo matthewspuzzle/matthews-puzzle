@@ -59,7 +59,7 @@ export default function NightOwl({ lang, state, onState }: { lang: Lang; state: 
         <Art rows={OWL} n={window.matchMedia("(max-height: 520px)").matches ? 2 : 3} className="culprit" />
         {state === "warn" ? (
           <>
-            <h2 className="owl-title"><PixelText text={t("owlTitle")} n={2} /></h2>
+            <h2 className="owl-title"><PixelText text={t("owlTitle")} /></h2>
             <p>{t("owlBody", time)}</p>
             <p className="dim">{t("owlSaved")}</p>
             <div className="row center">
@@ -69,7 +69,7 @@ export default function NightOwl({ lang, state, onState }: { lang: Lang; state: 
           </>
         ) : (
           <>
-            <h2 className="owl-title"><PixelText text="Zzz" n={2} /></h2>
+            <h2 className="owl-title"><PixelText text="Zzz" /></h2>
             <p>{t("owlAsleep")}</p>
             <Btn onClick={() => onState(null)}>{t("owlWake")}</Btn>
           </>

@@ -35,9 +35,9 @@ export default function Postman(p: Props) {
   );
   return (
     <Window title={t("postman")} onClose={p.onClose} wide station className="post-window">
-      <div className="scroll grow">
+      {/* he stays put; only the conversation scrolls */}
         <div className="post-desk">
-          <div className="station">
+          <div className="station post-man">
           <div className="encounter">
             <PostmanScene mood={busy ? "writing" : latest ? "done" : "idle"} look={p.look} label={`POSTman${p.lang === "zh" ? " 郵差" : ""}`} />
             <div className="nameplate center-text">
@@ -46,6 +46,7 @@ export default function Postman(p: Props) {
             </div>
           </div>
           </div>
+          <div className="post-talk scroll">
           <div className="station">
           {/* what he has to say, in his own speech bubble */}
           {latest ? (
@@ -68,8 +69,8 @@ export default function Postman(p: Props) {
           ))}
           {p.children}
           </div>
+          </div>
         </div>
-      </div>
     </Window>
   );
 }

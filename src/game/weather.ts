@@ -129,19 +129,21 @@ async function openMeteo(query: string, lang: Lang, signal: AbortSignal): Promis
       detail: isCountry ? (lang === "zh" ? "國家" : "nation") : [...region, country].join(lang === "zh" ? "，" : ", "),
       lat: h.latitude,
       lon: h.longitude,
+      country: h.country_code,
     };
   });
 }
 
 async function openStreetMap(query: string, lang: Lang, signal: AbortSignal): Promise<Place[]> {
-  type Osm = { lat: string; lon: string; name: string; display_name: string };
-  const list: Osm[] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=${lang === "zh" ? "zh-TW" : "en"}&q=${encodeURIComponent(query)}`, signal);
+  type Osm = { lat: string; lon: string; name: string; display_name: string; address?: { country_code?: string } };
+  const list: Osm[] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&accept-language=${lang === "zh" ? "zh-TW" : "en"}&q=${encodeURIComponent(query)}`, signal);
   const first = (s: string) => s.split(";")[0].trim();
   return list.map((h) => ({
     name: first(h.name || h.display_name.split(",")[0]),
     detail: h.display_name.split(",").slice(1).map(first).join(lang === "zh" ? "，" : ", "),
     lat: Number(h.lat),
     lon: Number(h.lon),
+    country: h.address?.country_code,
   }));
 }
 

@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, type ButtonHTMLAttributes
 import data from "../game/original.json";
 import { sfx } from "../game/audio";
 import { split, tokenize } from "../game/words";
+import { canonical, localize } from "../game/locale";
 import type { Dir } from "../game/render";
 import { enlarge, fromRows, shade, toPath } from "../pixel/epx";
 import { character } from "../pixel/sprites";
@@ -75,7 +76,7 @@ const DOUBLE_MS = 350;
 export type PickFn = (id: string, value: string, whole?: boolean) => void;
 
 /** Text whose words can be picked, one or several. Numbers show the picking order. */
-export function Words({ text, id, picked, onPick, prose }: { text: string; id: string; picked: string[]; onPick: PickFn; prose?: boolean }) {
+export function Words({ text, id, picked, onPick, prose, typed, keepYears }: { text: string; id: string; picked: string[]; onPick: PickFn; prose?: boolean; /** The player's own typing: shown as written. */ typed?: boolean; keepYears?: boolean }) {
   const values = useContext(PickedText);
   const last = useRef({ key: "", at: 0 });
   return (
@@ -83,8 +84,11 @@ export function Words({ text, id, picked, onPick, prose }: { text: string; id: s
       {tokenize(text).map((t, i) => {
         const key = `${id}:${i}`;
         const at = picked.indexOf(key);
-        const part = split(t.value);
-        const wordOnly = at >= 0 && values[key] !== t.value;
+        // picked values are canonical; what is shown follows the local convention
+        const value = typed ? canonical(t.value) : t.value;
+        const part = split(value);
+        const shown = split(typed ? t.value : localize(t.value, keepYears));
+        const wordOnly = at >= 0 && values[key] !== value;
         return (
           <button
             type="button"
@@ -96,13 +100,13 @@ export function Words({ text, id, picked, onPick, prose }: { text: string; id: s
               const twice = last.current.key === key && now - last.current.at < DOUBLE_MS;
               last.current = twice ? { key: "", at: 0 } : { key, at: now };
               sfx.click();
-              if (twice) onPick(key, t.value, true);
+              if (twice) onPick(key, value, true);
               else onPick(key, part.word);
             }}
           >
-            {part.before}
-            <span className="core">{part.word}</span>
-            {part.after}
+            {shown.before}
+            <span className="core">{shown.word}</span>
+            {shown.after}
             {at >= 0 && picked.length > 1 && <b className="order">{at + 1}</b>}
           </button>
         );

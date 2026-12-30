@@ -3,6 +3,7 @@
 
 /* Everything is measured in --u, one game pixel. No curves, no blur, no diagonals. */
 :root { --u: 2px; --bg: #000; --fg: #fff; --ibg: #fff; --ifg: #000; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; background: #000; overscroll-behavior: none; overflow: hidden; }
 body { position: fixed; inset: 0; }
 body { overflow-wrap: break-word; font-family: "Fusion Pixel 12px Proportional TC", monospace; font-size: calc(var(--u) * 12); line-height: calc(var(--u) * 16); }
@@ -268,8 +269,6 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
 /* ---------- title, wardrobe and splash screens ---------- */
 .front { flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: calc(var(--u) * 8); animation: blink 90ms step-end both; }
 .front-inner { margin: auto; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 10); text-align: center; max-width: 100%; }
-.logo { font-size: calc(var(--u) * 36); line-height: calc(var(--u) * 40); text-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 #666; }
-.big-text { font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 30); }
 .stage-floor { padding: 0 calc(var(--u) * 40); border-bottom: calc(var(--u) * 3) double var(--fg); }
 .menu { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 6); }
 .level-picks { display: flex; gap: calc(var(--u) * 6); }
@@ -306,6 +305,10 @@ button, input, textarea { font: inherit; font-size: calc(var(--u) * 12); line-he
 .location-now { overflow-wrap: anywhere; opacity: 0.75; }
 .location-search { display: flex; align-items: center; gap: calc(var(--u) * 4); }
 .location-search input { flex: 1; min-width: 0; width: 0; padding: var(--u) calc(var(--u) * 5) var(--u) calc(var(--u) * 3); border: var(--u) solid var(--fg); user-select: text; -webkit-user-select: text; }
+/* the box's dashed focus border reaches 3 units out: keep it clear of its neighbours */
+.location-search { gap: calc(var(--u) * 6); margin-block: calc(var(--u) * 4) calc(var(--u) * 2); }
+/* a text box's hint steps aside while the caret is in it */
+input:focus::placeholder, .typed-sheet textarea:focus::placeholder { color: transparent; }
 .location .place { max-width: none; }
 .location .place .px-face { justify-content: flex-start; text-align: left; }
 .place b { font-weight: 400; display: block; }
@@ -626,16 +629,22 @@ input, textarea { caret-color: transparent !important; }
   .fit.compact .title-screen { flex-direction: row; justify-content: center; align-items: center; gap: calc(var(--u) * 24); }
   .fit.compact .title-head, .fit.compact .title-actions { flex: 0 1 auto; }
 }
-/* the Postman on one side, the conversation on the other, where there is room */
-.window.wide.post-window { width: min(100%, calc(var(--u) * 540)); }
-.post-desk { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
-.post-desk > .station { flex: 1 1 calc(var(--u) * 230); min-width: 0; }
+/* the Postman holds his place; the conversation scrolls beside him, or under him on tall screens */
+.window.wide.post-window { width: min(100%, calc(var(--u) * 540)); height: 100%; }
+.post-desk { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+.post-man { flex: none; max-width: 100%; }
+.post-window .post-man { padding-bottom: calc(var(--u) * 2); }
+.post-talk { flex: 1; width: 100%; min-width: 0; }
+.post-talk > .station { width: min(100%, calc(var(--u) * 340)); margin-inline: auto; box-sizing: border-box; }
 .post-desk .slots { --cols: 4; }
-@media (min-width: 960px) {
-  .post-desk > .station:first-child { align-self: center; }
+@media (min-width: 960px), (orientation: landscape) and (min-width: 560px) {
+  .post-desk { flex-direction: row; align-items: stretch; }
+  .post-man { flex: 1 1 0; min-width: 0; align-self: flex-start; max-height: 100%; overflow-y: auto; }
+  .post-talk { flex: 1 1 0; }
+  .station-win .post-talk > .station { padding-left: calc(var(--u) * 10); }
   .bubble::before { left: calc(var(--u) * -7); bottom: auto; top: calc(var(--u) * 8); rotate: -90deg; width: calc(var(--u) * 12); height: calc(var(--u) * 6); translate: calc(var(--u) * -2) calc(var(--u) * 3); }
 }
-@media (max-width: 959px) {
-  .post-desk > .station { flex-basis: 100%; max-width: calc(var(--u) * 340); }
-}
 .negative .hand { filter: invert(); }
+
+/* a slot grows to hold its whole number: separators never push a digit onto a second line */
+.recall .slot { flex: 0 0 auto; min-width: calc(100% / var(--cols) - var(--u) * 3); max-width: 100%; }

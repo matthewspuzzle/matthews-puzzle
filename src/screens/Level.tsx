@@ -6,6 +6,7 @@ import { clearRun, loadRun, saveRun } from "../game/run";
 import { GAME_OVER_ART } from "../game/gameover";
 import { playMusic, sfx, type Track } from "../game/audio";
 import { joinWords } from "../game/words";
+import { canonical, localize } from "../game/locale";
 import { MIND_LIMIT, OPS, abs, compute, format, parse, type Op } from "../game/num";
 import { LEVELS, same, passage, type Cell } from "../game/levels";
 import { DELTA, DROP_MARKS, drawScene, mapSize, type Dir } from "../game/render";
@@ -554,7 +555,7 @@ export default function LevelScreen(props: Props) {
       s.toast = { id, msg };
       later(() => { if (s.toast?.id === id) { s.toast = null; redraw(); } }, 5000);
     };
-    Promise.all([ask(bird.q, ctl.signal), new Promise((r) => later(() => r(null), 2800))])
+    Promise.all([ask(canonical(bird.q), ctl.signal), new Promise((r) => later(() => r(null), 2800))])
       .then(([res]) => {
         if (dead.current || ctl.signal.aborted) return;
         if ("answer" in res) {
@@ -585,10 +586,11 @@ export default function LevelScreen(props: Props) {
   const reply = (letter: Letter) => {
     const ctl = new AbortController();
     aborts.current.add(ctl);
-    const noted = fromNotes(letter.q, level, { unlocked: s.unlocked });
+    const asked = canonical(letter.q);
+    const noted = fromNotes(asked, level, { unlocked: s.unlocked });
     const answer = noted
       ? Promise.resolve(noted)
-      : fromModel(letter.q, level, live.current.settings.lang === "zh", ctl.signal);
+      : fromModel(asked, level, live.current.settings.lang === "zh", ctl.signal);
     Promise.all([answer, new Promise((r) => later(() => r(null), THINK[live.current.settings.think - 1]))])
       .then(([a]) => {
         if (dead.current || ctl.signal.aborted) return;
@@ -881,7 +883,7 @@ export default function LevelScreen(props: Props) {
 
   const ticker = (
     <p className="ticker" aria-live="polite">
-      {s.ticker ? `${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${s.ticker.msg(lang)}` : "_"}
+      {s.ticker ? `${s.ticker.name ? `${spriteName(lang, s.ticker.name)} > ` : ""}${localize(s.ticker.msg(lang))}` : "_"}
     </p>
   );
   // `clip` cuts long entries to one line, as shown in the level view
@@ -889,7 +891,8 @@ export default function LevelScreen(props: Props) {
     <div className="memory" role="group" aria-label={t("memory")}>
       <span className={cx("mind", s.held !== null && "has")}>{t("mind")} {s.held === null ? "-" : "?"}</span>
       <div className="slots">
-        {s.mem.map((v, i) => {
+        {s.mem.map((raw, i) => {
+          const v = raw === null ? null : localize(raw);
           const order = s.marked.filter((m) => s.mem[m] !== null).indexOf(i);
           // a long entry takes a wider slot (Chinese glyphs count double)
           const length = v === null ? 0 : [...v].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 0);
@@ -908,7 +911,7 @@ export default function LevelScreen(props: Props) {
       {ticker}
       {memory(false)}
       <div className="row center">
-        <span className="pick-now">{s.picks.length ? t("picked", joinWords(s.picks.map((w) => w.text))) : ""}</span>
+        <span className="pick-now">{s.picks.length ? t("picked", localize(joinWords(s.picks.map((w) => w.text)))) : ""}</span>
         <Btn silent disabled={!s.picks.length || !!s.busy} onClick={() => use("Rememberer")}>
           <Art rows={icons.Rememberer} />
           {t("remember")}
@@ -991,7 +994,7 @@ export default function LevelScreen(props: Props) {
           <div className="scroll grow">
             <div className="station">
               <div className="paper held">
-                {it.paper === "typed" ? <Words text={it.text} id={it.id} picked={picked} onPick={pick} /> : <Bitmap pixels={it.pixels} className="drawing" />}
+                {it.paper === "typed" ? <Words typed text={it.text} id={it.id} picked={picked} onPick={pick} /> : <Bitmap pixels={it.pixels} className="drawing" />}
                 <Hands />
               </div>
               <div className="row center">
@@ -1028,7 +1031,7 @@ export default function LevelScreen(props: Props) {
             {s.pigeons.map((p) => (
               <article className="card" key={p.id}>
                 <p className="letter-q">{p.q}</p>
-                {p.home ? <Words text={p.a} id={`pigeon${p.id}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
+                {p.home ? <Words keepYears text={p.a} id={`pigeon${p.id}`} picked={picked} onPick={pick} /> : <p className="flying center-text" role="status">{t("flying")}...</p>}
               </article>
             ))}
             {recall}
@@ -1041,7 +1044,7 @@ export default function LevelScreen(props: Props) {
     <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight")}>
       <header className="top">
         {props.layout.titled && <h1>{t("title")}</h1>}
-        <span className="turn"><span>{t("level", level.id)}</span><span>{capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`}</span></span>
+        <span className="turn"><span>{localize(t("level", level.id))}</span><span>{localize(capped ? t("tries", s.turn, TRY_CAP) : `${t("turn")} ${String(s.turn).padStart(3, "0")}`)}</span></span>
         <nav>
           <Btn aria-label={t("menu")} onClick={props.onMenu}><Icon name="home" />{props.layout.labels && t("menu")}</Btn>
           <Btn aria-label={t("setup")} onClick={props.onSetup}><Icon name="gear" />{props.layout.labels && t("setup")}</Btn>
@@ -1055,7 +1058,7 @@ export default function LevelScreen(props: Props) {
               <canvas ref={canvas} width={size.w} height={size.h} className="pixelated" role="img" aria-label={level.name[lang === "zh" ? 1 : 0]} />
             </div>
           </div>
-          <Fit className="hud" room={hudRoom} min={0.5}>
+          <Fit className="hud" room={hudRoom}>
           {(!props.layout.wide || window.matchMedia("(pointer: coarse)").matches) && (
             <div className="pad">
               {(["left", "up", "down", "right"] as Dir[]).map((d) => (
@@ -1142,7 +1145,7 @@ export default function LevelScreen(props: Props) {
           <Fit className="fill">
           <div className="splash">
             <Art rows={GAME_OVER_ART[s.lost]} n={window.matchMedia("(max-height: 520px)").matches ? 2 : 3} className="culprit" />
-            <h2 className="big-text"><PixelText text={t("gameOver")} n={2} /></h2>
+            <h2 className="big-text"><PixelText text={t("gameOver")} /></h2>
             <p>{s.lost === "tries" ? t("outOfTries") : t("kickedDoorEnd")}</p>
             <Btn big autoFocus onClick={restart}>{t("tryAgain")}</Btn>
           </div>

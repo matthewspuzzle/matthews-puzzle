@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { bookName, translate, type Lang } from "../game/i18n";
 import { ONE, SIGN, compute, format, type Op } from "../game/num";
+import { localize } from "../game/locale";
 import { sfx } from "../game/audio";
 import data from "../game/original.json";
 import { SPRITE_DESC, WIKI } from "../game/wiki";
@@ -119,7 +120,7 @@ export default function Book(p: Props) {
   const stepRow = (v: bigint, deeper: boolean) => (
     <div className="toc-row" key={String(v)}>
       <button type="button" className="toc-step" onClick={() => { st[contents!] = v; if (v !== 0n || contents === "stepB") { sfx.paper(); setContents(null); redraw(); } }} disabled={v === 0n}>
-        <span>{format(v, false)}</span>
+        <span>{localize(format(v, false))}</span>
         <i />
       </button>
       {deeper && (
@@ -135,7 +136,7 @@ export default function Book(p: Props) {
     const b = entry * st.stepB;
     return (
       <div className="leaf" key={String(entry)}>
-        <h3>{SIGN[p.op]} {format(b)}</h3>
+        <h3>{SIGN[p.op]} {localize(format(b))}</h3>
         {Array.from({ length: rows }, (_, n) => {
           const a = (st.row + BigInt(n)) * st.stepA;
           const r = compute(p.op, a, b);
@@ -144,8 +145,8 @@ export default function Book(p: Props) {
           const at = p.picked.indexOf(id);
           return (
             <button type="button" key={n} className={cx("eq", at >= 0 && "picked")} aria-pressed={at >= 0} disabled={value === null} onClick={() => { if (value !== null) p.onPick(id, value); }}>
-              <span>{format(a)} {SIGN[p.op]} {b < 0n ? `(${format(b)})` : format(b)}</span>
-              <span>{value === null ? `= ${t("undefined")}` : `${r!.exact ? "=" : "≈"} ${value}`}</span>
+              <span>{localize(format(a))} {SIGN[p.op]} {b < 0n ? `(${localize(format(b))})` : localize(format(b))}</span>
+              <span>{value === null ? `= ${t("undefined")}` : `${r!.exact ? "=" : "≈"} ${localize(value)}`}</span>
               {at >= 0 && p.picked.length > 1 && <b className="order">{at + 1}</b>}
             </button>
           );
@@ -191,10 +192,10 @@ export default function Book(p: Props) {
                   </Btn>
                 ))}
               </div>
-              <p className="center-text">{t("stepNow")} {format(st[contents])}</p>
+              <p className="center-text">{t("stepNow")} {localize(format(st[contents]))}</p>
               <div className="row">
                 {depth > 0 && <Btn silent onClick={() => { sfx.paper(); setPath(path.slice(0, -1)); }}>{t("back")}</Btn>}
-                <span>{depth === 0 ? t("whole") : `${format(path[depth - 1])} …`}</span>
+                <span>{depth === 0 ? t("whole") : `${localize(format(path[depth - 1]))} …`}</span>
                 {depth === 0 && (
                   <span className="row">
                     <Btn mini silent onClick={() => { sfx.slide(0.3); setTocStart((s) => (s > 8n ? s - 8n : 0n)); }}><Icon name="up" /></Btn>

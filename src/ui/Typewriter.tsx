@@ -103,7 +103,7 @@ export default function Typewriter(p: Props) {
           <div className="station typewriter">
             <div className="typed-sheet">
               {p.readOnly ? (
-                <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
+                <Words typed text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
               ) : (
                 <>
                   <textarea
@@ -136,7 +136,7 @@ export default function Typewriter(p: Props) {
           <div className="station">
             {!p.readOnly && p.text.trim() && (
               <div className="paper small">
-                <Words text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
+                <Words typed text={p.text} id="typing" picked={p.picked} onPick={p.onPick} />
               </div>
             )}
             {p.children}

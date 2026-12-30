@@ -6,6 +6,7 @@ import { setUnit } from "./ui/drag";
 import { setHands } from "./ui/hands";
 import { clearRun, hasRun } from "./game/run";
 import { useWeather } from "./game/weather";
+import { setNumberStyle, styleFor, useCountry } from "./game/locale";
 import { translate } from "./game/i18n";
 import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
@@ -46,8 +47,11 @@ function measure() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const dpr = window.devicePixelRatio || 1;
-  const want = Math.min(w, h) < 600 ? 1.5 : w >= 3400 && h >= 1800 ? 5 : w >= 2400 && h >= 1300 ? 4 : w >= 1800 && h >= 960 ? 3 : 2;
-  const u = Math.max(1, Math.floor(want * dpr + 0.01)) / dpr;
+  // Text is never shrunk panel by panel, so a short or very narrow screen takes
+  // a smaller game pixel for everything at once.
+  const small = w < 380 || h < 700;
+  const want = small && Math.min(w, h) < 600 ? 1 : Math.min(w, h) < 600 ? 1.5 : w >= 3400 && h >= 1800 ? 5 : w >= 2400 && h >= 1300 ? 4 : w >= 1800 && h >= 960 ? 3 : 2;
+  const u = Math.max(1, want === 1 ? Math.round(dpr) : Math.floor(want * dpr + 0.01)) / dpr;
   setUnit(u);
   const root = document.documentElement.style;
   root.setProperty("--u", `${u}px`);
@@ -67,6 +71,8 @@ export default function App() {
   const lang = settings.lang;
   const sky = useWeather(settings.place);
   const [owl, setOwl] = useNightOwl();
+  // set during render, so everything below is drawn in the same convention
+  setNumberStyle(styleFor(useCountry(settings.place, sky.spot)));
 
   useEffect(() => store(save), [save]);
   useEffect(() => {
@@ -84,6 +90,8 @@ export default function App() {
     const resize = () => {
       visible();
       const typing = document.activeElement?.matches("input, textarea");
+      // and the box being typed in stays in sight above it
+      if (typing) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
       // a keyboard opening must not change the pixel size under the player's finger
       if (typing && window.innerWidth === width) return;
       width = window.innerWidth;

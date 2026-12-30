@@ -107,7 +107,7 @@ export default function Executor(p: Props) {
         <div className="palette">
           <h3 className="col-head">{t("sprites")}</h3>
           <div className="scroll grow">
-            <Fit min={0.6} room={(box) => box.parentElement!.clientHeight}>
+            <Fit room={(box) => box.parentElement!.clientHeight}>
             <div className="pal-list">
               {SPRITES.map((name) => (
                 <div className="pal-row" key={name}>
