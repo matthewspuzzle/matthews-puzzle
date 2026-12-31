@@ -5,13 +5,14 @@ import type { Pair } from "./i18n";
 import { bookName } from "./i18n";
 import type { Customer, Shop } from "./shop";
 import { judge } from "./judge";
-import { complete, offline } from "./ai";
+import type { Intent, PostReply } from "./minds";
+import { askedBefore, markAsked } from "./memory";
 import { any, int } from "./questions";
 
-export type StaffId = "jimmy" | "lang";
+export type StaffId = "jimmy" | "lang" | "khalid";
 export type BookId = "add" | "sub" | "mul" | "div" | "units" | "bases" | "formats" | "wiki";
 const BOOK_IDS: string[] = ["add", "sub", "mul", "div", "units", "bases", "formats", "wiki"];
-export const STAFF_IDS: StaffId[] = ["jimmy", "lang"];
+export const STAFF_IDS: StaffId[] = ["jimmy", "lang", "khalid"];
 
 export type Task = "desk" | "read" | "map" | "pigeon" | "counter" | "phone" | "tidy" | "stroll" | "odd";
 export type Staff = {
@@ -24,26 +25,29 @@ export type Staff = {
   /** Whose question they are working on, and for whom. */
   job: { customer: number; for: "you" | "self" | "till" } | null;
 };
-export type Line = { n: number; who: "you" | "them"; text: Pair; paper?: boolean };
+export type Line = { n: number; who: "you" | "them"; text: Pair; paper?: boolean; /** Who spoke, where several may. */ name?: Pair };
 export type Talk = { prev: Line | null; cur: Line | null };
 export type Call = { from: StaffId | "store"; key: string; line: Pair; left: number };
 export type Emergency = { kind: "fire" | "raid" | "legal"; left: number };
 
-export const NAMES: Record<StaffId | "postman", Pair> = { jimmy: ["Mr. Jimmy", "吉米先生"], lang: ["Ms. Lang", "郎女士"], postman: ["POSTman", "郵差"] };
+export const NAMES: Record<StaffId | "postman", Pair> = { jimmy: ["Mr. Jimmy", "吉米先生"], lang: ["Ms. Lang", "郎女士"], postman: ["POSTman", "郵差"], khalid: ["Brother Khalid", "哈立德兄弟"] };
 export const ROLES: Record<StaffId | "postman", Pair> = {
   jimmy: ["Lender · warm, hasty, fond of money", "知識行員・熱心、毛躁、愛錢"],
   lang: ["Lender · exact, dry, keeps her own counsel", "知識行員・嚴謹、冷淡、自有主張"],
+  khalid: ["New employee · eager, humble, full of questions", "新職員・熱心、謙虛、問題很多"],
   postman: ["Administrator · legal matters and emergencies only", "行政主管・只管法律事務和緊急情況"],
 };
 const HELLO: Record<StaffId | "postman", Pair> = {
   jimmy: ["Morning, boss! Say the word. Or don't, I'll find something to do.", "老闆早！有事吩咐。沒事我也會自己找事做。"],
   lang: ["Good morning. Ask properly and I may oblige.", "早安。好好地問，我或許會幫忙。"],
+  khalid: ["Peace be upon you! I am new here. Will you show me how things are done?", "願你平安！我是新來的。可以教教我怎麼做嗎？"],
   postman: ["Administration. State your legal matter or your emergency. Nothing else.", "行政處。請說法律事務或緊急情況。其他免談。"],
 };
 
 export const newStaff = (): Record<StaffId, Staff> => ({
   jimmy: { mood: 1, task: "desk", left: 12, book: null, job: null },
   lang: { mood: 0, task: "desk", left: 20, book: null, job: null },
+  khalid: { mood: 1, task: "desk", left: 8, book: null, job: null },
 });
 
 export function push(s: Shop, key: string, who: Line["who"], text: Pair, paper = false) {
@@ -51,7 +55,7 @@ export function push(s: Shop, key: string, who: Line["who"], text: Pair, paper =
   s.talks[key] = { prev: t.cur, cur: { n: s.nextId++, who, text, paper } };
 }
 export const talkOf = (s: Shop, key: string): Talk => {
-  if (!s.talks[key] && (key === "jimmy" || key === "lang" || key === "postman")) push(s, key, "them", HELLO[key]);
+  if (!s.talks[key] && (key === "jimmy" || key === "lang" || key === "khalid" || key === "postman")) push(s, key, "them", HELLO[key]);
   return s.talks[key] ?? { prev: null, cur: null };
 };
 
@@ -112,50 +116,57 @@ function research(s: Shop, id: StaffId, c: Customer, forWhom: "you" | "self" | "
 }
 
 // ---------------------------------------------------------------- talking to staff
-export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, counter: Customer | null, ai: (p: Promise<void>, ctl: AbortController) => void, zh: boolean) {
+export type Brain = { intent: Intent; line: Pair; mood: number };
+export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, counter: Customer | null, brain?: Brain) {
   const w = s.staff[id];
   const t = raw.toLowerCase().normalize("NFKC").trim();
-  push(s, id, "you", [raw, raw], paper);
   const reply = (line: Pair) => push(s, id, "them", line, id === "lang" && paper);
   const jim = id === "jimmy";
+  const is = (intent: Intent, re: RegExp) => (brain ? brain.intent === intent : has(re, t));
+  /** Agreement is spoken in their own words; the rules' refusals stand. */
+  const agree = (line: Pair) => reply(brain?.line ?? line);
+  if (brain) {
+    w.mood = clamp(w.mood + brain.mood);
+    if (brain.intent === "chat") return reply(brain.line);
+  } else push(s, id, "you", [raw, raw], paper);
 
-  if (has(SORRY, t)) {
+  if (!brain && has(SORRY, t)) {
     w.mood = clamp(w.mood + 2);
     return reply(jim ? ["Aw, already forgotten. Mostly.", "哎呀，早忘了。大半忘了。"] : ["Noted. Do not make a habit of needing to say it.", "知道了。別讓道歉變成習慣。"]);
   }
-  if (has(INSULT, t)) {
+  if (!brain && has(INSULT, t)) {
     w.mood = clamp(w.mood - 2);
     release(s, id);
     set(w, "stroll", 15);
     return reply(jim ? ["Right. I'm going for a walk before I say something.", "行。我出去走走，免得說錯話。"] : ["You will not speak to me that way.", "請不要用這種語氣跟我說話。"]);
   }
-  if (has(DROPBOOK, t)) {
+  if (is("dropbook", DROPBOOK)) {
     if (!w.book) return reply(["I am not holding a book.", "我手上沒有書。"]);
     if (w.mood < -1) return reply(["When I have finished.", "等我看完。"]);
     release(s, id);
     set(w, "desk", 10);
-    return reply(jim ? ["All yours, boss.", "給你，老闆。"] : ["Very well. Mind my place.", "好吧。別弄亂我的書籤。"]);
+    return agree(jim ? ["All yours, boss.", "給你，老闆。"] : ["Very well. Mind my place.", "好吧。別弄亂我的書籤。"]);
   }
-  if (has(DOING, t)) {
+  if (!brain && has(DOING, t)) {
     const b = w.book && bookPair(w.book);
     return reply([`I'm ${TASK_SAYS[w.task][0]}${b ? ` the ${b[0]} book` : ""}.`, `我正在${TASK_SAYS[w.task][1]}${b ? `（${b[1]}）` : ""}。`]);
   }
-  if (has(PIGEON, t)) {
+  if (is("pigeon", PIGEON)) {
     if (s.mode === "quirky") return reply(["No pigeons in a proctored shift.", "監考班次不准放鴿子。"]);
     if (busy(w)) return reply(["One thing at a time.", "一件一件來。"]);
     if (!counter || !counter.q.accept.length) return reply(["A pigeon needs a question. Nobody at the counter has a sensible one.", "鴿子也得有問題可帶。櫃台那位沒有像樣的問題。"]);
     set(w, "pigeon", int(14, 20), null, { customer: counter.id, for: "you" });
-    return reply(jim ? ["I'll send Buttercup. She's the clever one.", "我放「奶油」去。牠最聰明。"] : ["I shall send a query. You will have the reply in writing.", "我去寄查詢。回覆會寫在紙上給你。"]);
+    return agree(jim ? ["I'll send Buttercup. She's the clever one.", "我放「奶油」去。牠最聰明。"] : ["I shall send a query. You will have the reply in writing.", "我去寄查詢。回覆會寫在紙上給你。"]);
   }
-  if (has(SERVE, t) && !has(HELPME, t)) {
+  if (brain ? brain.intent === "serve" : has(SERVE, t) && !has(HELPME, t)) {
     if (s.mode === "quirky") return reply(["Not on a proctored shift.", "監考班次不行。"]);
     if (!counter) return reply(["There is nobody to serve.", "沒有客人要招呼。"]);
     if (busy(w)) return reply(["I am already on something.", "我手上有事。"]);
     if (w.mood < -1) return reply(jim ? ["Serve 'em yourself today.", "今天你自己招呼吧。"] : ["No.", "不。"]);
     const why = research(s, id, counter, "till");
-    return reply(why === true ? (jim ? ["Leave 'em to me!", "交給我！"] : ["I will attend to them.", "我來處理。"]) : why);
+    return why === true ? agree(jim ? ["Leave 'em to me!", "交給我！"] : ["I will attend to them.", "我來處理。"]) : reply(why);
   }
-  if (has(HELPME, t)) {
+  if (is("help", HELPME)) {
     if (!counter) return reply(["Help with what? The counter is empty.", "幫什麼？櫃台沒人啊。"]);
     if (busy(w)) return reply(["I am in the middle of one already.", "我正忙著一題。"]);
     if (w.mood < -1) return reply(jim ? ["Nope. Still sore.", "不幹。氣還沒消。"] : ["Not until I hear an apology.", "先道歉。"]);
@@ -164,8 +175,9 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
       return reply(["After my tea. Ask me in a minute.", "喝完這口茶。等一下再叫我。"]);
     }
     const why = research(s, id, counter, "you");
-    return reply(why === true ? (jim ? ["On it! Give me a tick.", "馬上！等我一下。"] : ["Very well. I shall write it down for you.", "好。我寫給你。"]) : why);
+    return why === true ? agree(jim ? ["On it! Give me a tick.", "馬上！等我一下。"] : ["Very well. I shall write it down for you.", "好。我寫給你。"]) : reply(why);
   }
+  if (id === "khalid") return reply(any<Pair>([["I am listening. Teach me.", "我在聽。請教我。"], ["I will remember that, insha'Allah.", "我會記住的。"], ["Forgive me, I am still learning. Could you say it another way?", "抱歉，我還在學。可以換個說法嗎？"]]));
   if (has(ODD, t)) return reply(jim
     ? any<Pair>([["Grey coat? He tipped me a coin with tomorrow's date on it.", "灰大衣？他打賞我一枚刻著明天日期的硬幣。"], ["Don't ask me about the blank page. I didn't write on it. I think.", "別問我那張空白頁。不是我寫的。大概。"]])
     : any<Pair>([["Some questions look back at you. I would leave that one alone.", "有些問題會回望你。那一個就別碰了。"], ["If I knew, I would not tell you here.", "就算我知道，也不會在這裡告訴你。"]]));
@@ -180,25 +192,7 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
     : jim
       ? any<Pair>([["Say that again slower? I can look things up, mind the counter, or send a pigeon.", "慢點再說一次？我會查書、看櫃台、放鴿子。"], ["Could be, boss. Could be.", "也許吧，老闆。也許。"], ["I'd agree with you, but I wasn't listening.", "我很想同意，可是剛才沒在聽。"]])
       : any<Pair>([["Be precise. I can research, serve, or dispatch a pigeon.", "請說清楚。我可以查資料、招呼客人或寄鴿子。"], ["I see. I do not necessarily agree.", "嗯。我未必同意。"], ["Is that an instruction or an opinion?", "這是指示，還是意見？"]]);
-  // small talk off the beaten path: in Easy a model may answer in character
-  if (s.mode !== "easy" || offline()) return reply(canned);
-  push(s, id, "them", ["...", "……"]);
-  const mine = s.talks[id].cur!.n;
-  const ctl = new AbortController();
-  const persona = jim
-    ? "Mr. Jimmy, a warm, hasty, talkative shop assistant who likes money and tea, and is a bit superstitious"
-    : "Ms. Lang, a precise, dry, principled shop assistant who keeps secrets and dislikes rudeness";
-  const before = s.talks[id].prev?.text[zh ? 1 : 0] ?? "";
-  ai(
-    complete(`You are ${persona}, working in a knowledge shop in 1980. Reply in character in one or two short sentences, plain text, in ${zh ? "Traditional Chinese" : "English"}. You may disagree. Never mention AI or the internet. Never answer factual quiz questions; say they should ask you to look it up. Refuse anything hateful, sexual or dangerous.`, before, ctl.signal, { patience: 9000, timeout: 8000 })
-      .then((text) => {
-        const t2 = s.talks[id];
-        if (t2.cur?.n !== mine) return;
-        const out = text?.replace(/\s+/g, " ").slice(0, 200);
-        t2.cur = { ...t2.cur, text: out ? [out, out] : canned };
-      }),
-    ctl,
-  );
+  return reply(canned);
 }
 
 // ---------------------------------------------------------------- the POSTman
@@ -210,7 +204,13 @@ const EMERGENCY: Record<Emergency["kind"], RegExp> = {
 const LEGAL = /\b(law|laws|lawyer|legal|licen[cs]e|contract|tax(es)?|rent|sued?|suing|court|permit|copyright)\b|法|律師|牌照|合約|稅|租|版權|告/;
 
 /** Returns true when the caller is thrown out. */
-export function talkPostman(s: Shop, raw: string, paper: boolean): boolean {
+export function talkPostman(s: Shop, raw: string, paper: boolean, brain?: PostReply): boolean {
+  if (brain) {
+    if (brain.verdict === "resolve") s.emergency = null;
+    if (brain.verdict === "warn") s.warned = true;
+    push(s, "postman", "them", brain.reply);
+    return brain.verdict === "throwout";
+  }
   const t = raw.toLowerCase().normalize("NFKC").trim();
   push(s, "postman", "you", [raw, raw], paper);
   const reply = (line: Pair) => push(s, "postman", "them", line);
@@ -276,14 +276,36 @@ export function hears(c: Customer, raw: string): CustomerHears {
 export const talkBack = (c: Customer): Pair => (c.q.draw ? ["I did ask for a picture. On paper, please.", "我要的是一幅畫。請畫在紙上。"] : any(BACK[c.persona]));
 
 // ---------------------------------------------------------------- life goes on
-export type Happening = { sound?: "bell" | "paper" | "deny" | "ring" | "remember"; say?: Pair };
+export type Happening = { sound?: "bell" | "paper" | "deny" | "ring" | "remember"; say?: Pair; /** Khalid has something to ask. */ wonder?: boolean };
+
+/** What he asks when he cannot think for himself. */
+export const WONDERS: Pair[] = [
+  ["A customer asks for 3 ft in cm. Which book do I open first?", "客人問 3 ft 是多少 cm。我應該先打開哪本書？"],
+  ["When is it right to refuse someone?", "什麼時候應該拒絕客人？"],
+  ["What does the 2 mean when people say binary is base-2?", "大家說二進位是 base-2，那個 2 是什麼意思？"],
+  ["If a customer is rude, do I still answer kindly?", "如果客人很無禮，我還要好聲好氣回答嗎？"],
+  ["What is the little bar in a Roman numeral for?", "羅馬數字上面的小橫線是做什麼用的？"],
+  ["Why must we write the unit after the number?", "為什麼數字後面一定要寫單位？"],
+  ["How do you turn a slip of paper into a typed sheet?", "怎樣把一張字條變成打字稿？"],
+  ["The man in grey looked at me. What should I say to him?", "那位灰衣人看著我。我該跟他說什麼？"],
+  ["Which is bigger, a mile or a kilometre?", "英里和公里，哪個比較長？"],
+  ["How many minutes are in a day? I lost count.", "一天有多少分鐘？我數亂了。"],
+  ["May I open a book while you are reading another?", "你看書的時候，我可以打開另一本嗎？"],
+  ["What should I do if the queue grows very long?", "排隊排得很長的話，我該怎麼辦？"],
+];
+export function cannedWonder(): Pair {
+  const unused = WONDERS.filter((q) => !askedBefore(q[0]));
+  const q = any(unused.length ? unused : WONDERS);
+  markAsked(q[0]);
+  return q;
+}
 
 /** One second of the shop's own life. It never moves the clock. */
 export function tick(s: Shop): Happening[] {
   const out: Happening[] = [];
   if (s.phase !== "open") return out;
   s.ticks++;
-  const here = s.queue.filter((c) => c.arrive <= s.minutes);
+  const here = s.queue.filter((c) => c.arrive <= s.minutes && !c.hold);
   const quirky = s.mode === "quirky";
   const ring = (from: Call["from"], key: string, line: Pair) => {
     if (s.call) return false;
@@ -293,6 +315,8 @@ export function tick(s: Shop): Happening[] {
   };
 
   if (s.call && --s.call.left <= 0) s.call = null;
+  // the new man asks again and again, sooner on a free day
+  if (!quirky && s.ticks % (s.mode === "mingle" ? 50 : 75) === 25 && !busy(s.staff.khalid)) out.push({ wonder: true });
   if (s.call && s.call.key.startsWith("c") && !here.some((c) => `c${c.id}` === s.call!.key)) s.call = null;
 
   // the store telephone, and calls put through to the lenders
@@ -329,6 +353,11 @@ export function tick(s: Shop): Happening[] {
       continue;
     }
     if (job && c) {
+      // the customer is in the middle of answering you
+      if (c.hold) {
+        w.left = 3;
+        continue;
+      }
       // picked up the phone: now decide whether to manage alone or pass it on
       if (w.task === "phone") {
         const alone = !quirky && Math.random() < (jim ? 0.5 : 0.65) && research(s, id, c, "self") === true;
@@ -339,7 +368,7 @@ export function tick(s: Shop): Happening[] {
         } else if (!alone) w.left = 4;
         continue;
       }
-      const wrong = Math.random() < (jim ? 0.18 : 0.04);
+      const wrong = Math.random() < (jim ? 0.18 : id === "khalid" ? 0.3 : 0.04);
       const truth: Pair = c.q.truth ?? [c.q.accept[0] ?? "?", c.q.accept[0] ?? "?"];
       const slip = (v: string) => (wrong ? v.replace(/\d+/, (n) => String(Number(n) + int(1, 9))) : v);
       const found: Pair = [slip(truth[0]), slip(truth[1])];
@@ -377,14 +406,14 @@ export function tick(s: Shop): Happening[] {
     const free = BOOK_IDS.filter((b) => !readerOf(s, b) && !(s.view?.kind === "book" && s.view.op === b)) as BookId[];
     const head = here.find((x) => x.channel === "walkin" || x.channel === "paper");
     const r = Math.random();
-    if (!quirky && head && !head.q.tag && !head.q.draw && here.length > 2 && r < 0.12 && ring(id, id, jim ? ["Mr. Jimmy: \"Queue's long. Want me to take one?\"", "吉米先生：「排隊很長，要我接一位嗎？」"] : ["Ms. Lang: \"You are falling behind. Shall I assist?\"", "郎女士：「你落後了。要我幫忙嗎？」"])) {
+    if (!quirky && id !== "khalid" && head && !head.q.tag && !head.q.draw && here.length > 2 && r < 0.12 && ring(id, id, jim ? ["Mr. Jimmy: \"Queue's long. Want me to take one?\"", "吉米先生：「排隊很長，要我接一位嗎？」"] : ["Ms. Lang: \"You are falling behind. Shall I assist?\"", "郎女士：「你落後了。要我幫忙嗎？」"])) {
       push(s, id, "them", jim ? ["Queue's long, boss. Say \"take the counter\" and I will.", "排隊很長啊老闆。說「看櫃台」我就去。"] : ["You are falling behind. Tell me to serve and I shall.", "你落後了。叫我招呼客人，我就去。"]);
       w.left = 25;
     } else if (r < 0.4 && free.length) set(w, "read", int(12, 24), any(free));
     else if (r < 0.55) set(w, "tidy", int(8, 14));
     else if (r < 0.65 && !quirky) set(w, "pigeon", int(8, 12));
     else if (r < 0.72) set(w, "stroll", int(7, 12));
-    else if (r < 0.75 && s.oddDay !== s.day && s.ticks > 40) {
+    else if (r < 0.75 && id !== "khalid" && s.oddDay !== s.day && s.ticks > 40) {
       s.oddDay = s.day;
       set(w, "odd", 14);
       const odd = any<[Pair, Pair]>(jim

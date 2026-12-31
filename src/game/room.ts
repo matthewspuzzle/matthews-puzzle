@@ -5,7 +5,7 @@ export const H = 270;
 export type Pt = { x: number; y: number };
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
 
-export type Station = "library" | "map" | "pigeon" | "ledger" | "typewriter" | "drawer" | "chess" | "abacus" | "postman" | "customer" | "jimmy" | "lang";
+export type Station = "library" | "map" | "pigeon" | "ledger" | "typewriter" | "drawer" | "chess" | "abacus" | "postman" | "customer" | "jimmy" | "lang" | "khalid";
 
 const FLOORS: Rect[] = [
   [8, 44, 352, 62], // upstairs
@@ -18,7 +18,7 @@ const SOLID: Rect[] = [
   [8, 202, 54, 218], [306, 202, 352, 218], [118, 224, 242, 238], [8, 128, 24, 142],
 ];
 
-export const PLACE: Record<Exclude<Station, "jimmy" | "lang">, { hit: Rect; spot: Pt }> = {
+export const PLACE: Record<Exclude<Station, "jimmy" | "lang" | "khalid">, { hit: Rect; spot: Pt }> = {
   library: { hit: [4, 74, 190, 124], spot: { x: 96, y: 132 } },
   map: { hit: [194, 76, 258, 122], spot: { x: 226, y: 132 } },
   pigeon: { hit: [262, 74, 304, 122], spot: { x: 282, y: 132 } },

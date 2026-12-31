@@ -117,7 +117,7 @@ export function Words({ text, id, picked, onPick, prose, typed, keepYears }: { t
           <button
             type="button"
             key={key}
-            className={cx("word", at >= 0 && "picked", wordOnly && "part")}
+            className={cx("word", at >= 0 && "picked", wordOnly && "part", i > 0 && /[A-Za-z0-9$.,!?]$/.test(lines[i - 1]) && /^[A-Za-z0-9]/.test(lines[i]) && "spaced")}
             aria-pressed={at >= 0}
             onClick={() => {
               const twice = pressedTwice(key);

@@ -28,6 +28,7 @@ type TitleProps = {
   spot: { lat: number; lon: number } | null;
   negative: boolean;
   onResume: (mode: Mode) => void;
+  onMingle: () => void;
   onNew: (mode: Mode) => void;
   onCustomize: () => void;
   onSetup: () => void;
@@ -78,7 +79,7 @@ export function Title(p: TitleProps) {
                     </Btn>
                   ))}
                   <p className="mode-note">{tr("EASY: your lenders, pigeons and walk-ins help out.", "輕鬆：知識行員、信鴿和訪客都來幫忙。")}</p>
-                  <p className="mode-note">{tr("QUIRKY: a proctored exam. On your own. No AI, no other tabs.", "奇趣：如同監考。全靠自己。沒有 AI，不准切換分頁。")}</p>
+                  <p className="mode-note">{tr("QUIRKY: a proctored exam. On your own. No AI help, no other tabs.", "奇趣：如同監考。全靠自己。沒有 AI 幫忙，不准切換分頁。")}</p>
                   {p.resume && <p className="mode-note">{tr("A new game replaces the save for that mode.", "開新遊戲會覆蓋該模式的存檔。")}</p>}
                   <Btn onClick={() => setPicking(false)}>{t("back")}</Btn>
                 </>
@@ -88,6 +89,7 @@ export function Title(p: TitleProps) {
                   <Btn big autoFocus={!p.resume} onClick={() => setPicking(true)}>
                     {!p.resume && <Icon name="play" />}{t("newGame")}
                   </Btn>
+                  <Btn big onClick={p.onMingle}><Icon name="hat" />{p.lang === "zh" ? "閒聚・休息日" : "MINGLE"}</Btn>
                   <Btn big onClick={p.onCustomize}><Icon name="hat" />{t("customize")}</Btn>
                   <div className="row center">
                     <Btn onClick={p.onSetup}><Icon name="gear" />{t("setup")}</Btn>

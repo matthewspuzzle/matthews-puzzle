@@ -5,6 +5,7 @@ import { Btn, Words, Window, cx, type PickFn } from "./kit";
 import { unitSpans } from "../game/unitText";
 import { Sym, bolded } from "./Units";
 import TypeBasket from "./scenes/TypeBasket";
+import { autoFormat, isUnstyleKey, unstyle } from "../game/unstyle";
 
 export const PAPER_MAX = 80;
 const KEYS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM,.'", "+-×÷=°$%()"];
@@ -50,8 +51,34 @@ export default function Typewriter(p: Props) {
     return () => window.removeEventListener("resize", fit);
   }, [p.text]);
 
-  const change = (next: string) => {
-    next = next.replace(/\n/g, " ").slice(0, PAPER_MAX);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    input.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  const undoStyle = () => {
+    const next = unstyle(p.text, input.current?.selectionStart ?? p.text.length);
+    if (!next) return sfx.deny();
+    caret.current = next.caret;
+    sfx.tab();
+    p.onText(next.text.slice(0, PAPER_MAX));
+  };
+  // Ctrl+U also works when the keys on screen are being used
+  const undoRef = useRef(undoStyle);
+  undoRef.current = undoStyle;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isUnstyleKey(e) && !p.readOnly && !e.defaultPrevented) { e.preventDefault(); undoRef.current(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [p.readOnly]);
+
+  const change = (next: string, at = next.length) => {
+    const typed = autoFormat(next.replace(/\n/g, " "), p.text, at);
+    if (typed.text !== next) caret.current = typed.caret;
+    next = typed.text.slice(0, PAPER_MAX);
     if (next === p.text) return;
     const added = next.length > p.text.length ? next[next.length - 1] : "";
     if (!added) sfx.space();
@@ -122,10 +149,11 @@ export default function Typewriter(p: Props) {
                       data-units={spans.length > 0 || undefined}
                       spellCheck={false}
                       autoComplete="off"
-                      onChange={(e) => change(e.target.value)}
+                      onChange={(e) => change(e.target.value, e.target.selectionStart)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") { e.preventDefault(); sfx.carriage(); }
                         if (e.key === "Escape") p.onClose();
+                        if (isUnstyleKey(e)) { e.preventDefault(); undoStyle(); }
                       }}
                     />
                     {spans.length > 0 && <div ref={shown} className="type-shown" aria-hidden>{bolded(p.text, spans)}</div>}

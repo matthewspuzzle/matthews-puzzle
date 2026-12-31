@@ -13,6 +13,19 @@ export const blankSheet = () => new Array<boolean>(DRAW_W * DRAW_H).fill(false);
 const SCALE = 4;
 const sheetGrid = (pixels: boolean[]) => ({ w: DRAW_W, h: DRAW_H, d: Uint32Array.from(pixels, (v) => (v ? 1 : 0)) });
 
+/** The sheet as a picture a character can look at: dark lines on white. */
+export function pngOf(pixels: boolean[], scale = 8) {
+  const c = document.createElement("canvas");
+  c.width = DRAW_W * scale;
+  c.height = DRAW_H * scale;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#000";
+  pixels.forEach((v, i) => v && g.fillRect((i % DRAW_W) * scale, Math.floor(i / DRAW_W) * scale, scale, scale));
+  return c.toDataURL("image/png");
+}
+
 export function Bitmap({ pixels, className }: { pixels: boolean[]; className?: string }) {
   const d = toPath(enlarge(sheetGrid(pixels), SCALE));
   return (

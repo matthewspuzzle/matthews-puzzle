@@ -8,19 +8,21 @@ A pixel puzzle about running a Knowledge Lender in Nadir City, 1980 Nadir Year
 Customers come between 08:00 and 18:00: in person, with a slip of paper, or by
 telephone to the store or to one of your lenders. Look things up in the
 Knowledge Books, the city map or your abacus, then answer by chat or by handing
-over a typed sheet. Wording is free ("50 km" and "The answer is 50
-kilometres." both count). A question pays **N$** 1 to **N$** 20. Reading costs
-no time; rent and wages are paid at closing.
+over a typed sheet. Wording is free ("50 **km**" and "The answer is 50
+kilometres." both count). A question pays **N$** 1 to **N$** 20. The clock runs by
+itself (one game minute a second) and customers keep coming; rent and wages are
+paid at closing.
 
 - **Roam** with the arrow keys or WASD, or tap. Walk into a thing to use it.
-- **Mr. Jimmy** and **Ms. Lang** have their own desks, moods and opinions. They
+- **Mr. Jimmy**, **Ms. Lang** and **Brother Khalid** have their own desks, moods and opinions. They
   read, serve, send pigeons, telephone you, and sometimes do odd things. A book
   in their hands cannot be opened.
 - **The POSTman**, upstairs, hears legal matters and emergencies only. Jokes get
   you thrown out.
+- **The map fills the screen.** Everything else is in a sidebar that hides (B).
 - **Conversations** are two cards: the one before, and the one now laid on it.
 - **Easy**: lenders, Query Pigeons and model-written walk-ins help.
-- **Quirky**: a proctored shift. No AI, no pigeons, no help from lenders, no
+- **Quirky**: a proctored shift. No AI help, no pigeons, no help from lenders, no
   pasting; leaving the window three times closes the shop. A web page cannot see
   a second device.
 
@@ -32,13 +34,26 @@ Strings*, Orff's *O Fortuna*, *The Lark Ascending* and Shostakovich's *Waltz No.
 2* are not included because they may still be in copyright where the game is
 sold; original pieces hold their places.
 
+## The characters
+
+Mr. Jimmy, Ms. Lang, Brother Khalid (new, and full of questions), the POSTman and
+every customer each think with their own Gemini prompt. Customers judge answers
+in any wording, may ask what you meant, and look at drawings. In **Mingle**, a
+free day, you talk with the team; what they are told is remembered on the device.
+
+## Shortcuts
+
+Every button in the shop shows its key (settings and menus excepted). `;` labels
+words, Alt+key works while typing, and Ctrl+U takes the last automatic styling
+(bold unit or grouped number) off what you typed. The Wiki book lists them all.
+
 ## Online services
 
-Query Pigeons, some walk-in customers and the lenders' idle small talk in Easy
-use keyless free models ([Pollinations](https://pollinations.ai),
-[LLM7](https://llm7.io)). They are rate limited and may vanish; everything has
-an offline fallback, and no customer depends on them. What you type to a lender
-or send by pigeon may be sent to them. Weather comes from
+Conversations, drawings, pigeons and invented customers use Google's Gemini API.
+Put the key in `.env.local` as `VITE_GEMINI_API_KEY=...`. The key is compiled into
+`dist/index.html`, where anyone can read it: restrict it, or put a small proxy in
+front of it, before publishing. Without it, or offline, the built-in rules and
+lines stand in. Weather comes from
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use),
 with place search falling back to Nominatim.
 

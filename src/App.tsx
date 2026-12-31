@@ -12,11 +12,13 @@ import NightOwl, { useNightOwl } from "./ui/NightOwl";
 import { Setup } from "./ui/Menus";
 import Credits from "./ui/Credits";
 import Caret from "./ui/Caret";
+import Hotkeys from "./ui/Hotkeys";
 import ShopScreen from "./screens/Shop";
+import { inviteStranger } from "./game/shop";
 import { Customize, Title } from "./screens/Front";
 
 type Screen = { name: "title" } | { name: "customize" } | { name: "shop"; mode: Mode; attempt: number };
-const RUN: Record<Mode, number> = { easy: 10, quirky: 11 };
+const RUN: Record<Mode, number> = { easy: 10, quirky: 11, mingle: 12 };
 
 // The white arrow, pixel by pixel. A black rim is added around it, so it shows
 // on white as well as on black.
@@ -72,6 +74,8 @@ export default function App() {
   setNumberStyle(styleFor(useCountry(settings.place, sky.spot)));
 
   useEffect(() => store(save), [save]);
+  // a few customers are thought up while the title is showing, so the first are ready
+  useEffect(() => { inviteStranger(new AbortController().signal).catch(() => {}); }, []);
   useEffect(() => {
     setMix({ sfx: settings.volume / 10, sfxOn: settings.sound, music: settings.musicVolume / 10, musicOn: settings.music });
   }, [settings]);
@@ -110,7 +114,7 @@ export default function App() {
   const change = (s: Partial<Settings>) => setSave((v) => ({ ...v, settings: { ...v.settings, ...s } }));
   const toTitle = () => setScreen({ name: "title" });
   const enter = (mode: Mode) => {
-    setSave((v) => ({ ...v, last: RUN[mode] }));
+    if (mode !== "mingle") setSave((v) => ({ ...v, last: RUN[mode] }));
     setScreen({ name: "shop", mode, attempt: Date.now() });
   };
   const newGame = (mode: Mode) => {
@@ -135,6 +139,7 @@ export default function App() {
           where={typeof settings.place === "string" ? translate(lang, "yourPlace") : settings.place.name}
           onResume={enter}
           onNew={newGame}
+          onMingle={() => enter("mingle")}
           onCustomize={() => setScreen({ name: "customize" })}
           onSetup={() => setModal("setup")}
           onCredits={() => setModal("credits")}
@@ -159,6 +164,7 @@ export default function App() {
       </div>
       {owl && <NightOwl lang={lang} state={owl} onState={setOwl} />}
       <Caret />
+      <Hotkeys on={screen.name === "shop" && modal === null && owl === null} />
     </div>
   );
 }

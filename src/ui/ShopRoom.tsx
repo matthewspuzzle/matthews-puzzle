@@ -7,29 +7,42 @@ import type { Dir } from "../game/render";
 import { sfx } from "../game/audio";
 import { BENCH, DOOR, H, PLACE, POSTMAN_AT, QUEUE, W, hitStation, route, walkable, type Pt, type Station } from "../game/room";
 import type { Task } from "../game/people";
-import { GREY, JIMMY, LANG, PLAYER, POSTMAN, bodyFrom, person, type Body, type G, type Pose } from "../pixel/folk";
+import { GREY, JIMMY, KHALID, LANG, PLAYER, POSTMAN, bodyFrom, person, type Body, type G, type Pose } from "../pixel/folk";
 import { PROPS, heldBook, lights, px, room } from "../pixel/room";
+
+const LENDERS = ["jimmy", "lang", "khalid"] as const;
+type Lender = (typeof LENDERS)[number];
+const BODIES: Record<Lender, Body> = { jimmy: JIMMY, lang: LANG, khalid: KHALID };
+// people with no question yet, browsing: they keep the floor and the balcony busy
+const BROWSE: Pt[][] = [
+  [{ x: 24, y: 133 }, { x: 120, y: 132 }, { x: 180, y: 134 }, { x: 60, y: 190 }],
+  [{ x: 340, y: 190 }, { x: 300, y: 196 }, { x: 250, y: 132 }, { x: 200, y: 196 }],
+  [{ x: 160, y: 56 }, { x: 300, y: 56 }, { x: 214, y: 56 }, { x: 334, y: 108 }],
+  [{ x: 20, y: 236 }, { x: 66, y: 242 }, { x: 40, y: 150 }, { x: 140, y: 194 }],
+  [{ x: 344, y: 250 }, { x: 336, y: 232 }, { x: 262, y: 250 }, { x: 320, y: 190 }],
+];
 
 export type { Station };
 export type RoomState = {
   customers: { id: number; look: Look; grey: boolean; paper: boolean }[];
-  staff: Record<"jimmy" | "lang", { task: Task; job: boolean; mood: number; book: string | null }>;
+  staff: Record<"jimmy" | "lang" | "khalid", { task: Task; job: boolean; mood: number; book: string | null }>;
   reader: { id: number; look: Look } | null;
   unread: boolean;
   night: number;
   look: Look;
   pigeons: number;
   emergency: { kind: "fire" | "raid" | "legal"; grow: number } | null;
-  ringing: "jimmy" | "lang" | "store" | null;
-  names: { jimmy: string; lang: string };
+  ringing: "jimmy" | "lang" | "khalid" | "store" | null;
+  names: Record<"jimmy" | "lang" | "khalid", string>;
 };
 
 type Walker = { x: number; y: number; dir: Dir; path: Pt[]; walked: number; task?: string; idle: number };
 const walker = (x: number, y: number): Walker => ({ x, y, dir: "down", path: [], walked: 0, idle: 0 });
 
-const SPOTS: Record<"jimmy" | "lang", Record<Exclude<Task, "stroll">, [number, number, Dir]>> = {
+const SPOTS: Record<Lender, Record<Exclude<Task, "stroll">, [number, number, Dir]>> = {
   jimmy: { desk: [30, 199, "down"], phone: [30, 199, "down"], read: [44, 140, "down"], map: [212, 134, "up"], pigeon: [272, 134, "up"], counter: [152, 218, "down"], tidy: [72, 132, "up"], odd: [120, 132, "up"] },
   lang: { desk: [330, 199, "down"], phone: [330, 199, "down"], read: [168, 140, "down"], map: [242, 134, "up"], pigeon: [292, 134, "up"], counter: [204, 218, "down"], tidy: [150, 132, "up"], odd: [14, 232, "left"] },
+  khalid: { desk: [94, 210, "down"], phone: [94, 210, "down"], read: [104, 140, "down"], map: [198, 134, "up"], pigeon: [258, 134, "up"], counter: [128, 218, "down"], tidy: [34, 132, "up"], odd: [94, 210, "down"] },
 };
 const COVERS: Record<string, string> = { add: "#6e2a26", sub: "#254b3c", mul: "#22385a", div: "#8a6a3c", units: "#4b3553", bases: "#31535c", formats: "#933f2a", wiki: "#5a3820" };
 
@@ -69,7 +82,8 @@ export default function ShopRoom(props: Props) {
   const live = useRef(props);
   live.current = props;
   const me = useRef<Walker & { then: Station | null }>({ ...walker(180, 196), then: null });
-  const staff = useRef({ jimmy: walker(30, 199), lang: walker(330, 199) });
+  const staff = useRef({ jimmy: walker(30, 199), lang: walker(330, 199), khalid: walker(94, 210) });
+  const browsers = useRef(BROWSE.map((spots, i) => ({ w: walker(spots[i % 4].x, spots[i % 4].y), at: i, rest: 1500 * i })));
   const folk = useRef(new Map<number, Walker>());
   const leaving = useRef<{ w: Walker; body: Body; look?: Look }[]>([]);
   const bodies = useRef(new Map<number, { body: Body; look: Look }>());
@@ -79,7 +93,7 @@ export default function ShopRoom(props: Props) {
   const bumped = useRef(false);
 
   const goal = (station: Station): Pt => {
-    if (station === "jimmy" || station === "lang") {
+    if (station === "jimmy" || station === "lang" || station === "khalid") {
       const w = staff.current[station];
       return { x: w.x + (w.x < W / 2 ? 24 : -24), y: Math.max(132, w.y + 12) };
     }
@@ -153,7 +167,7 @@ export default function ShopRoom(props: Props) {
             m.path = [];
           } else if (!bumped.current) {
             // walking into a thing uses it
-            const lender = (["jimmy", "lang"] as const).find((id) => Math.abs(staff.current[id].x - m.x - dx * 14) < 16 && Math.abs(staff.current[id].y - m.y - dy * 14) < 22);
+            const lender = LENDERS.find((id) => Math.abs(staff.current[id].x - m.x - dx * 14) < 16 && Math.abs(staff.current[id].y - m.y - dy * 14) < 22);
             const near = hitStation(m.x + dx * 10, m.y + dy * 10) ?? lender;
             bumped.current = true;
             if (near) { k.clear(); p.onUse(near); }
@@ -166,12 +180,12 @@ export default function ShopRoom(props: Props) {
       if (!m.path.length && m.then) {
         const s = m.then;
         m.then = null;
-        if (s !== "jimmy" && s !== "lang") m.dir = s === "customer" || s === "postman" ? (s === "postman" ? "left" : "down") : "up";
+        if (s !== "jimmy" && s !== "lang" && s !== "khalid") m.dir = s === "customer" || s === "postman" ? (s === "postman" ? "left" : "down") : "up";
         p.onUse(s);
       }
 
       // the lenders
-      for (const id of ["jimmy", "lang"] as const) {
+      for (const id of LENDERS) {
         const w = staff.current[id];
         const task = r.staff[id].task;
         if (w.task !== task) {
@@ -222,19 +236,37 @@ export default function ShopRoom(props: Props) {
       leaving.current.forEach(({ w }) => advance(w, dt, 0.07));
       if (reader.current) advance(reader.current, dt, 0.05);
 
+      browsers.current.forEach((b, i) => {
+        if (!b.w.path.length && (b.rest -= dt) <= 0) {
+          b.at = (b.at + 1 + (i % 2)) % BROWSE[i].length;
+          b.w.path = route(b.w, BROWSE[i][b.at]);
+          b.rest = 1800 + ((b.at * 1700 + i * 900) % 5200);
+        }
+        advance(b.w, dt, 0.035 + i * 0.004);
+        if (!b.w.path.length) b.w.dir = "up";
+      });
+
       const g = canvas.current?.getContext("2d");
       if (!g) return;
+
+      // the camera: when the map is larger than its window, it follows you
+      const c = canvas.current!;
+      const vw = c.parentElement!.clientWidth, vh = c.parentElement!.clientHeight;
+      const cw = c.clientWidth, ch = c.clientHeight;
+      const along = (view: number, size: number, at: number) => Math.round(size <= view ? (view - size) / 2 : Math.max(view - size, Math.min(0, view / 2 - at * size)));
+      c.style.transform = `translate(${along(vw, cw, m.x / W)}px, ${along(vh, ch, (m.y - 20) / H)}px)`;
+
       room(g, r.night, now, r.pigeons);
       const items: { y: number; run: () => void }[] = PROPS.map((o) => ({ y: o.y, run: () => o.draw(g, now) }));
       items.push({ y: m.y, run: () => draw(g, m, PLAYER, now, r.look, held && m.walked ? { frame: [1, 0, 3, 0][Math.floor(m.walked / 6) % 4] } : undefined) });
       items.push({ y: POSTMAN_AT.y, run: () => draw(g, { ...walker(POSTMAN_AT.x, POSTMAN_AT.y) }, POSTMAN, now) });
-      for (const id of ["jimmy", "lang"] as const) {
+      for (const id of LENDERS) {
         const w = staff.current[id];
         const s = r.staff[id];
         const there = !w.path.length;
         const reading = there && !!s.book;
         items.push({ y: w.y, run: () => {
-          draw(g, w, id === "jimmy" ? JIMMY : LANG, now, undefined, reading ? { arms: "book", dir: "down" } : there && s.task === "phone" ? { arms: "phone" } : there && s.task === "tidy" && Math.floor(now / 500) % 2 ? { arms: "up" } : undefined);
+          draw(g, w, BODIES[id], now, undefined, reading ? { arms: "book", dir: "down" } : there && s.task === "phone" ? { arms: "phone" } : there && s.task === "tidy" && Math.floor(now / 500) % 2 ? { arms: "up" } : undefined);
           if (reading) heldBook(g, Math.round(w.x) - 7, Math.round(w.y) - 9, COVERS[s.book!] ?? "#5a3820", now);
           if (there && s.task === "pigeon") px(g, w.x - 3, w.y - 34 + (Math.floor(now / 300) % 2), 6, 3, "#c6ccd1");
         } });
@@ -246,6 +278,23 @@ export default function ShopRoom(props: Props) {
           if (c.paper && !w.path.length) { px(g, w.x + 6, w.y - 12, 6, 7, "#f4ecd6"); px(g, w.x + 7, w.y - 10, 4, 1, "#6a5c48"); px(g, w.x + 7, w.y - 8, 3, 1, "#6a5c48"); }
         } });
       });
+      browsers.current.forEach((b, i) => items.push({ y: b.w.y, run: () => {
+        draw(g, b.w, bodyFrom(900 + i * 7), now, undefined, !b.w.path.length && i % 2 ? { arms: "book", dir: "down" } : undefined);
+        if (!b.w.path.length && i % 2) heldBook(g, Math.round(b.w.x) - 7, Math.round(b.w.y) - 9, Object.values(COVERS)[i], now);
+      } }));
+      // the shop cat paces the back of the floor
+      const t = (now / 90) % 560;
+      const cat = { x: t < 280 ? 30 + t : 590 - t, y: 231, left: t >= 280 };
+      items.push({ y: cat.y, run: () => {
+        const x = Math.round(cat.x), step = Math.floor(now / 160) % 2;
+        px(g, x - 5, cat.y - 6, 10, 5, "#3b2c22");
+        px(g, cat.left ? x - 9 : x + 4, cat.y - 9, 5, 5, "#3b2c22");
+        px(g, cat.left ? x - 9 : x + 4, cat.y - 10, 1, 1, "#3b2c22"); px(g, cat.left ? x - 5 : x + 8, cat.y - 10, 1, 1, "#3b2c22");
+        px(g, cat.left ? x + 5 : x - 6, cat.y - 9 - step, 1, 5, "#3b2c22");
+        px(g, x - 4 + step, cat.y - 1, 1, 2, "#2a1f18"); px(g, x + 3 - step, cat.y - 1, 1, 2, "#2a1f18");
+      } });
+      // Brother Khalid's study pile
+      items.push({ y: 212, run: () => { ["#6e2a26", "#254b3c", "#22385a", "#8a6a3c"].forEach((c2, n) => px(g, 106 + (n % 2), 208 - n * 3, 10, 3, c2)); } });
       leaving.current.forEach((l) => items.push({ y: l.w.y, run: () => draw(g, l.w, l.body, now, l.look) }));
       if (reader.current) {
         const w = reader.current;
@@ -270,7 +319,7 @@ export default function ShopRoom(props: Props) {
         g.fillStyle = "#f6ead0";
         g.fillText(text, left + w / 2, y);
       };
-      for (const id of ["jimmy", "lang"] as const) {
+      for (const id of LENDERS) {
         const w = staff.current[id];
         tag(r.names[id], w.x, Math.round(w.y) - 41);
         if (r.ringing === id && blink) bang(Math.round(w.x) + 20, Math.round(w.y) - 30);
@@ -294,7 +343,9 @@ export default function ShopRoom(props: Props) {
       const dpr = window.devicePixelRatio || 1;
       const most = Math.min((el.clientWidth * dpr) / W, (el.clientHeight * dpr) / H);
       // on a small screen a whole step would waste much of the floor
-      const k = (most >= 1 ? (most - Math.floor(most) > 0.6 && most < 2 ? most : Math.floor(most)) : most) / dpr;
+      let k = (most >= 1 ? (most - Math.floor(most) > 0.6 && most < 2 ? most : Math.floor(most)) : most) / dpr;
+      // a tall or very wide window would leave the map small: fill it, and let the camera follow
+      if (H * k < el.clientHeight * 0.8) k = Math.max(k, Math.min(el.clientHeight / H, el.clientWidth / 150));
       c.style.width = `${Math.floor(W * k)}px`;
       c.style.height = `${Math.floor(H * k)}px`;
     };
@@ -317,7 +368,7 @@ export default function ShopRoom(props: Props) {
           if (live.current.frozen) return;
           const b = e.currentTarget.getBoundingClientRect();
           const x = ((e.clientX - b.left) / b.width) * W, y = ((e.clientY - b.top) / b.height) * H;
-          const who = (["jimmy", "lang"] as const).find((id) => Math.abs(staff.current[id].x - x) < 14 && y > staff.current[id].y - 42 && y < staff.current[id].y + 4);
+          const who = LENDERS.find((id) => Math.abs(staff.current[id].x - x) < 14 && y > staff.current[id].y - 42 && y < staff.current[id].y + 4);
           const someone = live.current.state.customers.some((c) => {
             const w = folk.current.get(c.id);
             return w && Math.abs(w.x - x) < 10 && y > w.y - 24 && y < w.y + 4;

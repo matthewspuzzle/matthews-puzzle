@@ -2,7 +2,9 @@
 // ends. Pure rules; the screen calls these and redraws.
 import type { Pair } from "./i18n";
 import { WARDROBE, type Look } from "./cosmetics";
-import { complete, offline } from "./ai";
+import { offline } from "./ai";
+import { inventCustomers, type Invented } from "./minds";
+import { askedBefore, markAsked } from "./memory";
 import { newPage, type PageState } from "../ui/Book";
 import { newUnitPage } from "../ui/UnitBook";
 import { newBasesPage, newFormatsPage } from "../ui/NumberBook";
@@ -10,12 +12,17 @@ import { blankSheet } from "../ui/Drawer";
 import { blankAbacus } from "../ui/Abacus";
 import type { Op } from "./num";
 import { FESTIVAL_NAME, RIVALS, WORKERS, festivalsNow, gregorian, place, type WorkerId } from "./nadir";
-import { any, int, everydayQuestion, examQuestion, factQuestion, festiveQuestion, greyQuestion, mapQuestion, mysteryQuestion, sillyQuestion, type Question } from "./questions";
-import { newStaff, opine, push, writes, PERSONAS, REMARKS, type BookId, type Call, type Emergency, type Persona, type StaffId, type Talk } from "./people";
+import { any, int, everydayQuestion, examQuestion, factQuestion, festiveQuestion, greyQuestion, mapQuestion, mysteryQuestion, sillyQuestion, unitQuestion, type Question } from "./questions";
+import { newStaff, opine, push, writes, PERSONAS, REMARKS, STAFF_IDS, type BookId, type Call, type Emergency, type Persona, type Line, type StaffId, type Talk } from "./people";
 import { judge } from "./judge";
 import type { Flight } from "./pigeon";
 
-export type Mode = "easy" | "quirky";
+/** "mingle" is a free day: no customers, no clock, no rent. */
+export type Mode = "easy" | "quirky" | "mingle";
+/** Game minutes that pass with each real second the shop is open. */
+export const PACE = 1;
+/** Customers in the shop or on their way, at most. */
+const CROWD = 6;
 export const OPEN = 8 * 60;
 export const CLOSE = 18 * 60;
 export const SHEETS = 6;
@@ -39,6 +46,15 @@ export type Customer = {
   q: Question;
   arrive: number;
   leave: number;
+  /** Who they are, in the words their own mind is given. */
+  mind?: string;
+  /** What a visitor from another lender is really after. */
+  motive?: string;
+  from?: (typeof RIVALS)[number];
+  /** They are listening or thinking: they do not leave meanwhile. */
+  hold?: boolean;
+  /** What they asked the lender to explain, and the answer already given. */
+  asking?: { q: Pair; given: string };
 };
 export type Sheet = { id: number } & ({ text: string; pixels?: undefined } | { pixels: boolean[]; text?: undefined });
 export type Pigeon = { id: number; q: string; a: Pair | null; flight: Flight; seen: boolean; source: Question | null };
@@ -71,6 +87,8 @@ export function newShop(mode: Mode) {
     abacus: blankAbacus(),
     staff: newStaff(),
     talks: {} as Record<string, Talk>,
+    /** The free-day team talk, newest last. */
+    team: [] as Line[],
     call: null as Call | null,
     emergency: null as Emergency | null,
     /** Seconds the shop has been open today, and when trouble is due. */
@@ -130,33 +148,57 @@ export const randomLook = (): Look => ({
 export const oddHour = () => { const h = new Date().getHours(); return h >= 21 || h < 8; };
 
 // customers written by a model wait here until someone's turn comes
-const aiPool: { q: Question; name: Pair; preamble: Pair }[] = [];
+const aiPool: Invented[] = [];
+let inviting = false;
+let restUntil = 0;
 
 export async function inviteStranger(signal: AbortSignal) {
-  if (aiPool.length > 1 || offline()) return;
-  const topic = any(["kitchen", "gardening", "astronomy", "music", "animals", "sailing", "arithmetic", "unit conversion", "geography", "old inventions"]);
-  const raw = await complete(
-    'You invent one customer for a knowledge shop in the year 1980. Reply with ONLY minified JSON: {"name":["English name","繁體中文名"],"hello":["one short quirky sentence","繁體中文"],"q":["question under 90 characters","繁體中文"],"accept":["short English answer","繁體中文答案"],"price":5}. The question must be a neutral, well-established fact or a small calculation with exactly one short, certain answer. Include units in the answer where it has one. price is 1 to 20 by difficulty. No politics, religion, or anything sensitive. No computers or the internet.',
-    `Topic: ${topic}. Seed ${int(1, 9999)}.`,
-    signal,
-    { patience: 20000, timeout: 18000 },
-  );
+  if (aiPool.length > 3 || inviting || Date.now() < restUntil || offline()) return;
+  inviting = true;
   try {
-    const j = JSON.parse(raw!.slice(raw!.indexOf("{"), raw!.lastIndexOf("}") + 1));
-    const pair = (v: unknown): Pair => {
-      if (!Array.isArray(v) || v.length < 2 || !v.every((x) => typeof x === "string" && x.trim() && x.length <= 140)) throw new Error("shape");
-      return [v[0].trim(), v[1].trim()];
-    };
-    const accept = pair(j.accept);
-    if (accept[0].length > 40) return;
-    aiPool.push({
-      name: pair(j.name),
-      preamble: pair(j.hello),
-      q: { text: pair(j.q), accept, truth: accept, price: Math.max(1, Math.min(20, Math.round(Number(j.price)) || 5)), ai: true },
-    });
-  } catch {
-    /* an unusable stranger simply never arrives */
+    const found = await inventCustomers(7, signal);
+    aiPool.push(...found.filter((v) => !askedBefore(v.question[0])).sort(() => Math.random() - 0.5));
+    restUntil = Date.now() + (found.length ? 5000 : 30000);
+  } finally {
+    inviting = false;
   }
+}
+
+/** A customer a model wrote, if one is waiting outside. */
+function walkIn(s: Shop): Customer | null {
+  if (s.mode !== "easy") return null;
+  const v = aiPool.shift();
+  if (!v) return null;
+  const q: Question = v.draw
+    ? { text: v.question, accept: [], price: v.price, draw: true, shelf: "drawer", ai: true }
+    : { text: v.question, accept: v.accept, truth: v.accept.length ? v.truth : undefined, price: v.price, tag: v.private ? "private" : undefined, ai: true };
+  const c = customer(s, "ai", q, v.name, v.hello);
+  c.persona = PERSONAS.includes(v.persona as Persona) ? (v.persona as Persona) : c.persona;
+  c.mind = v.mind;
+  if (v.from) Object.assign(c, { from: v.from, motive: v.motive });
+  return c;
+}
+
+/** A question from the shop's own stock that has not been heard lately. */
+function fresh(make: () => Question): Question {
+  let q = make();
+  for (let i = 0; i < 40 && askedBefore(q.text[0]); i++) q = make();
+  return q;
+}
+
+/** The street never empties: there is always someone else on the way. */
+export function moreCustomers(s: Shop) {
+  if (s.mode === "mingle" || s.phase !== "open" || s.minutes >= CLOSE - 45 || present(s).length >= CROWD) return;
+  // somebody is always less than half an hour away
+  if (s.queue.some((c) => c.arrive > s.minutes && c.arrive <= s.minutes + 30)) return;
+  const from = s.minutes;
+  const c = walkIn(s) ?? customer(s, "regular", fresh(Math.random() < 0.25 ? factQuestion : everydayQuestion));
+  c.arrive = from + int(14, s.day === 1 ? 40 : 30);
+  c.leave = c.arrive + (s.workers.includes("apprentice") ? 190 : 140);
+  if (Math.random() < 0.3) c.channel = any(["phone", "paper", "jimmy", "lang"] as const);
+  if (c.q.draw || c.from) c.channel = "walkin";
+  markAsked(c.q.text[0]);
+  s.queue = [...s.queue, c];
 }
 
 function customer(s: Shop, kind: Customer["kind"], q: Question, name = any(NAMES), preamble = any(HELLOS)): Customer {
@@ -186,10 +228,18 @@ export function startDay(s: Shop) {
   const best = Math.max(...Object.values(s.rivals));
   const count = Math.max(4, Math.min(8, 5 + Math.round((s.rep - best) / 15))) + (s.workers.includes("crier") ? 1 : 0);
   const list: Customer[] = [];
+  if (s.mode === "mingle") {
+    s.phase = "morning";
+    s.troubleAt = 0;
+    s.queue = [];
+    return;
+  }
 
   if (s.day === 1) {
-    list.push(customer(s, "regular", { text: ["What is 100 inches in cm?", "100 英寸是多少 cm？"], accept: ["254 cm"], truth: ["254 cm", "254 cm"], price: 3, shelf: "units" }, ["Mrs. Lin", "林太太"], ["Is this the new Lender? Good. My curtains depend on you.", "這就是新開的知識行？好。我的窗簾全靠你了。"]));
-    list.push(customer(s, "regular", mapQuestion()));
+    const first: Question = { text: ["What is 100 inches in cm?", "100 英寸是多少 cm？"], accept: ["254 cm"], truth: ["254 cm", "254 cm"], price: 3, shelf: "units" };
+    // the same curtains are not measured twice on one device
+    list.push(customer(s, "regular", askedBefore(first.text[0]) ? fresh(unitQuestion) : first, ["Mrs. Lin", "林太太"], ["Is this the new Lender? Good. My curtains depend on you.", "這就是新開的知識行？好。我的窗簾全靠你了。"]));
+    list.push(customer(s, "regular", fresh(mapQuestion)));
   }
   const festivals = festivalsNow(s.day);
   if (festivals.length) {
@@ -200,18 +250,16 @@ export function startDay(s: Shop) {
     const year = festivalsNow(0).includes(id) ? real.getFullYear() + (real.getMonth() > 9 ? 1 : 0) : gregorian(s.day).getFullYear();
     list.push(customer(s, "festive", festiveQuestion(id, year), any(NAMES), [`${f[0]} is nearly upon us, and I am not ready!`, `${f[1]}快到了，我什麼都還沒準備好！`]));
   }
-  if (oddHour() || Math.random() < 0.4) list.unshift(customer(s, "student", examQuestion(), any(PUPILS), any(CRAM)));
-  if (oddHour()) list.push(customer(s, "student", examQuestion(), any(PUPILS), ["I can't sleep. The exam is tomorrow.", "睡不著。明天就要考試了。"]));
-  if (s.day > 1 && Math.random() < 0.6) list.push(customer(s, "regular", mapQuestion()));
-  list.push(customer(s, "silly", sillyQuestion(), any(NAMES), ["Don't laugh.", "不許笑。"]));
-  if (s.mode === "easy" && aiPool.length) {
-    const a = aiPool.shift()!;
-    list.push(customer(s, "ai", a.q, a.name, a.preamble));
-  }
-  while (list.length < count - 2) list.push(customer(s, "regular", everydayQuestion()));
+  if (oddHour() || Math.random() < 0.4) list.unshift(customer(s, "student", fresh(examQuestion), any(PUPILS), any(CRAM)));
+  if (oddHour()) list.push(customer(s, "student", fresh(examQuestion), any(PUPILS), ["I can't sleep. The exam is tomorrow.", "睡不著。明天就要考試了。"]));
+  if (s.day > 1 && Math.random() < 0.6) list.push(customer(s, "regular", fresh(mapQuestion)));
+  list.push(customer(s, "silly", fresh(sillyQuestion), any(NAMES), ["Don't laugh.", "不許笑。"]));
+  for (let a = walkIn(s); a; a = list.length < count - 2 ? walkIn(s) : null) list.push(a);
+  while (list.length < count - 2) list.push(customer(s, "regular", fresh(everydayQuestion)));
 
   // one more from the street, and something that does not add up
-  list.splice(int(1, list.length), 0, customer(s, "regular", Math.random() < 0.5 ? factQuestion() : everydayQuestion()));
+  list.splice(int(1, list.length), 0, customer(s, "regular", Math.random() < 0.5 ? fresh(factQuestion) : fresh(everydayQuestion)));
+  list.forEach((c) => markAsked(c.q.text[0]));
   const someone = list[0].name;
   const strange = s.day === 1 || Math.random() < 0.5
     ? customer(s, "grey", greyQuestion(someone), ["The man in the grey coat", "穿灰大衣的男人"], ["...", "……"])
@@ -253,7 +301,7 @@ export function spend(s: Shop, minutes: number) {
   if (s.phase !== "open") return;
   s.minutes = Math.min(CLOSE, s.minutes + minutes);
   const head = inLine(s)[0];
-  const held = [s.staff.jimmy.job?.customer, s.staff.lang.job?.customer];
+  const held = [...STAFF_IDS.map((id) => s.staff[id].job?.customer), ...s.queue.filter((c) => c.hold).map((c) => c.id)];
   const gone = s.queue.filter((c) => c !== head && !held.includes(c.id) && c.arrive <= s.minutes && c.leave <= s.minutes);
   if (gone.length) {
     s.queue = s.queue.filter((c) => !gone.includes(c));
@@ -277,11 +325,12 @@ function leaveCounter(s: Shop, c: Customer) {
   spend(s, 25);
 }
 
-export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: boolean[]; paper?: boolean }) {
+export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: boolean[]; paper?: boolean }, heard?: { good: boolean; line?: Pair; said?: boolean }) {
   const q = c.q;
-  const good = q.draw ? !!given.pixels : !!given.text && judge(given.text, q.accept, q.text.join(" "));
+  // the customer's own mind has the last word; without it, the plain rules do
+  const good = heard ? heard.good : q.draw ? !!given.pixels : !!given.text && judge(given.text, q.accept, q.text.join(" "));
   const said: Pair = given.text ? [given.text, given.text] : ["(a sketch)", "（一張素描）"];
-  push(s, `c${c.id}`, "you", said, !!given.paper);
+  if (!heard?.said) push(s, `c${c.id}`, "you", said, !!given.paper);
   let line: Pair;
   if (good) {
     s.money += q.price;
@@ -306,7 +355,8 @@ export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: bo
     line = q.draw ? ["That sheet is not a drawing.", "這張紙上沒有畫。"] : ["Hmm. That does not sound right. No payment.", "嗯，聽起來不對。這次不付錢。"];
     if (q.truth) s.echoes.push([`${c.name[0]} came back: your answer was wrong. It was ${q.truth[0]}.`, `${c.name[1]}回來抱怨：你答錯了。正解是 ${q.truth[1]}。`]);
   }
-  if (c.persona === "rude") {
+  if (heard?.line) line = heard.line;
+  else if (c.persona === "rude") {
     const [en, zh] = any(REMARKS.rude);
     line = [`${line[0]} ${en}`, `${line[1]}${zh}`];
   }
@@ -315,7 +365,9 @@ export function answer(s: Shop, c: Customer, given: { text?: string; pixels?: bo
   push(s, `c${c.id}`, "them", line, writes(c));
   // some have a second question up their sleeve, some stay to read, some cannot help remarking
   if (good && c.kind === "regular" && !c.again && !q.tag && c.channel !== "phone" && Math.random() < 0.22) {
-    const next = Math.random() < 0.5 ? factQuestion() : everydayQuestion();
+    const next = fresh(Math.random() < 0.5 ? factQuestion : everydayQuestion);
+    markAsked(next.text[0]);
+    delete c.asking;
     c.again = true;
     c.q = next;
     c.preamble = ["While I am here, one more.", "既然來了，再問一題。"];
@@ -347,7 +399,7 @@ export const wages = (s: Shop) => s.workers.reduce((n, id) => n + WORKERS.find((
 export const rent = (s: Shop) => RENT + Math.floor((s.day - 1) / 4) * 2;
 
 export function closeShop(s: Shop) {
-  if (s.phase !== "open") return;
+  if (s.phase !== "open" || s.mode === "mingle") return;
   s.phase = "evening";
   const unserved = s.queue.length;
   s.today.lost += unserved;
@@ -394,7 +446,9 @@ export function caught(s: Shop) {
   const head = inLine(s)[0];
   if (head) {
     delete s.talks[`c${head.id}`];
-    head.q = everydayQuestion();
+    head.q = fresh(everydayQuestion);
+    markAsked(head.q.text[0]);
+    delete head.asking;
     head.preamble = ["I have changed my mind. Another question.", "我改變主意了。換一題。"];
     head.kind = "regular";
   }

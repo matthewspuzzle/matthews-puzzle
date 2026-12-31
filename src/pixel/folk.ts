@@ -40,6 +40,7 @@ export const PLAYER: Body = { skin: SKINS[1], hair: HAIRS[1], style: "short", to
 export const JIMMY: Body = { skin: ["#eebd93", "#c99069"], hair: ["#9a4f27", "#6d3418"], style: "messy", top: ["#c08a2e", "#8f651d"], legs: ["#6a4f35", "#4b3724"], shoes: "#38241a", shirt: "#f1ead8" };
 export const LANG: Body = { skin: ["#f0c9a6", "#cc9d7a"], hair: ["#1f191a", "#0f0c0d"], style: "bun", top: ["#2f6a6a", "#1f4a4b"], legs: ["#2f3a33", "#202823"], shoes: "#1c1614", shirt: "#e6ded0", skirt: true, specs: true };
 export const POSTMAN: Body = { skin: ["#dfae88", "#b78564"], hair: ["#cfcabd", "#a29d91"], style: "short", top: ["#27395c", "#19263f"], legs: ["#1f2b45", "#141d30"], shoes: "#141110", shirt: "#e8e1cf", moustache: "#d8d2c3", cap: ["#2c416b", "#c9a152"] };
+export const KHALID: Body = { skin: ["#b97f55", "#94603d"], hair: ["#1d1612", "#0e0a08"], style: "short", top: ["#4f7a4a", "#365833"], legs: ["#3a3a33", "#27271f"], shoes: "#221a14", shirt: "#f2ecdd", cap: ["#f2ecdd", "#c9c0a8"], coat: true };
 export const GREY: Body = { skin: ["#d9c0ae", "#b39b8a"], hair: ["#3a3a3d", "#252528"], style: "short", top: ["#77767c", "#57565d"], legs: ["#4b4a50", "#343338"], shoes: "#1a191c", shirt: "#cfcbc6", coat: true, cap: ["#5d5c63", "#3a393f"] };
 
 /** Fabric colours for the wardrobe: 'O' is the light of it, 'X' the shade. */

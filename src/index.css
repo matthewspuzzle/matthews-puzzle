@@ -875,3 +875,42 @@ html, body { background: #241a13; }
   .talk { flex-wrap: nowrap; align-items: stretch; }
   .talk-who .portrait { width: calc(var(--u) * 48); height: calc(var(--u) * 48); }
 }
+
+/* ---------- the map first: a slim bar, the shop floor, and a sidebar that can be put away ---------- */
+.top.hud-bar { flex-wrap: nowrap; padding: var(--u) calc(var(--u) * 4) calc(var(--u) * 3); }
+.hud-bar .turn { margin-left: 0; justify-content: flex-start; text-align: left; align-items: center; flex: 1; }
+.hud-bar .side-toggle { flex: none; }
+.game .board, .game.wide .board, .game.stack .board { flex-direction: row; position: relative; overflow: hidden; padding-bottom: 0; }
+.game .stage, .game.wide .stage, .game.stack .stage { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; gap: 0; overflow: hidden; background: #241a13; }
+.game .stage .mapview { flex: 1 1 0; width: 100%; height: auto; min-height: 0; }
+.shop-floor canvas { position: absolute; top: 0; left: 0; max-width: none; }
+.stage .ticker { flex: none; width: 100%; box-sizing: border-box; margin: 0; padding: var(--u) calc(var(--u) * 4); background: var(--bg); border-top: var(--u) solid var(--fg); pointer-events: none; }
+.game .side, .game.wide .side, .game.stack .side { display: flex; flex-direction: column; flex: 0 0 min(36%, calc(var(--u) * 200)); overflow-x: hidden; overflow-y: auto; border: 0; border-left: calc(var(--u) * 2) solid var(--fg); background: var(--bg); padding: calc(var(--u) * 5) calc(var(--u) * 4); }
+.side > * { flex: none; }
+.side .brand { text-align: center; }
+.side .slots { --cols: 4; width: 100%; order: 3; }
+.side .memo { display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+/* narrow screens: the sidebar slides over the map instead of squeezing it */
+.game.stack .side { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: min(88%, calc(var(--u) * 220)); }
+.game:has(> .ring) .side { padding-bottom: calc(var(--ring, 0px) + var(--u) * 8); }
+.game:has(> .ring) .stage .ticker { display: none; }
+.hurry { color: #ff9b6a; }
+.negative .hurry { color: #9c3412; }
+
+.thinking { flex: none; text-align: center; opacity: 0.75; }
+.thinking i { font-style: normal; animation: blink-dot 900ms steps(2, start) infinite; }
+.thinking i:nth-child(2) { animation-delay: 150ms; }
+.thinking i:nth-child(3) { animation-delay: 300ms; }
+@keyframes blink-dot { to { visibility: hidden; } }
+
+/* ---------- shortcut labels, for those with a keyboard ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .game button[data-hk] { position: relative; }
+  .game button[data-hk]::after { content: attr(data-hk); position: absolute; z-index: 3; top: calc(var(--u) * -4); right: calc(var(--u) * -2); padding: 0 var(--u); line-height: calc(var(--u) * 10); font-size: calc(var(--u) * 12); font-weight: 400; font-family: "Fusion Pixel 12px Proportional TC", monospace; text-transform: uppercase; text-decoration: none; background: #ffd45a; color: #20160f; pointer-events: none; }
+  .game button.item[data-hk] { position: absolute; }
+  .game .window-bar button[data-hk]::after { right: calc(100% + var(--u) * 3); top: calc(var(--u) * 2); }
+  .game button.bead[data-hk] { position: absolute; }
+}
+
+/* Latin words keep their spaces inside Chinese text */
+:lang(zh-Hant) .words.prose .word.spaced { margin-left: calc(var(--u) * 4); }

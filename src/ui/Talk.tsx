@@ -7,6 +7,7 @@ import type { Talk } from "../game/people";
 import type { Sheet } from "../game/shop";
 import { unitSpans } from "../game/unitText";
 import { localize } from "../game/locale";
+import { autoFormat, isUnstyleKey, unstyle } from "../game/unstyle";
 import { sfx } from "../game/audio";
 import { DEFAULT_LOOK } from "../game/cosmetics";
 import { person, type Body } from "../pixel/folk";
@@ -62,15 +63,34 @@ function Composer({ lang, marked, disabled, onSend, onClose }: ComposerProps) {
     onSend(text.trim());
     setText("");
   };
+  // where the caret belongs after the text has been restyled
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    box.current!.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  const type = (value: string, at: number) => {
+    const next = autoFormat(value.replace(/\n/g, " "), text, at);
+    if (next.text !== value) caret.current = next.caret;
+    setText(next.text);
+  };
+  const undoStyle = () => {
+    const next = unstyle(text, box.current!.selectionStart);
+    if (!next) return;
+    caret.current = next.caret;
+    setText(next.text);
+  };
   return (
     <div className="composer">
       <div className="chat-box">
         <div className="type-field">
-          <textarea ref={box} rows={1} value={text} maxLength={TYPED_MAX} disabled={disabled} spellCheck={false} autoComplete="off" enterKeyHint="send"
+          <textarea ref={box} rows={1} value={text} maxLength={TYPED_MAX} spellCheck={false} autoComplete="off" enterKeyHint="send"
             aria-label={tr("Say something", "說點什麼")} placeholder={tr("type to talk...", "打字說話……")} data-units={spans.length > 0 || undefined}
-            onChange={(e) => { sfx.key(); setText(e.target.value.replace(/\n/g, " ")); }}
+            onChange={(e) => { sfx.key(); type(e.target.value, e.target.selectionStart); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
+              if (isUnstyleKey(e)) { e.preventDefault(); undoStyle(); }
               if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
             }} />
           {spans.length > 0 && <div ref={shown} className="type-shown" aria-hidden>{bolded(text, spans)}</div>}
@@ -107,6 +127,10 @@ type Props = {
   onClose: () => void;
   actions?: ReactNode;
   children?: ReactNode;
+  /** They are thinking: nothing more can be sent yet. */
+  busy?: boolean;
+  /** A talk among several: shown in full instead of the two cards. */
+  lines?: NonNullable<Talk["cur"]>[];
 };
 
 export default function TalkWindow(p: Props) {
@@ -114,11 +138,11 @@ export default function TalkWindow(p: Props) {
   const tr = (en: string, zh: string) => (i ? zh : en);
   const deck = useRef<HTMLDivElement>(null);
   const cur = p.talk?.cur;
-  const mine = cur?.n;
+  const mine = cur?.n ?? p.lines?.[p.lines.length - 1]?.n;
   useEffect(() => {
     // a new card is always brought into view
     deck.current?.querySelector(".card.now")?.scrollIntoView({ block: "nearest" });
-  }, [mine]);
+  }, [mine, p.busy]);
   return (
     <Window title={p.title} onClose={p.onClose} wide station className="talk-window">
       <div className="talk scroll">
@@ -132,26 +156,27 @@ export default function TalkWindow(p: Props) {
         </div>
         <div className="talk-main">
           <div className="deck" ref={deck} role="log" aria-live="polite">
-            {([p.talk?.prev, cur] as const).map((line, k) => line && (
-              <article key={line.n} className={cx("card", "line", k ? "now" : "before", line.who, line.paper && "paper")}>
-                <p className="line-who">{line.who === "you" ? tr("YOU", "你") : p.name}{line.paper ? ` · ${tr("on paper", "紙條")}` : ""}</p>
+            {(p.lines ?? [p.talk?.prev, cur]).map((line, k) => line && (
+              <article key={line.n} className={cx("card", "line", k === (p.lines?.length ?? 2) - 1 ? "now" : "before", line.who, line.paper && "paper")}>
+                <p className="line-who">{line.who === "you" ? tr("YOU", "你") : line.name?.[i] ?? p.name}{line.paper ? ` · ${tr("on paper", "紙條")}` : ""}</p>
                 <Words prose keepYears text={localize(line.text[i])} id={`line${line.n}-${i}`} picked={p.picked} onPick={p.onPick} />
                 {line.paper && line.who === "them" && (
                   <div className="row center"><Btn silent onClick={() => p.onKeep(line.text[i])}>{tr("KEEP SHEET", "收下紙張")}</Btn></div>
                 )}
               </article>
             ))}
+            {p.busy && <p className="thinking" role="status">{p.name} {tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>}
           </div>
           {p.closed && p.children}
           {!p.closed && (
             <>
-              <Composer lang={p.lang} marked={p.marked} onSend={p.onSend} onClose={p.onClose} />
+              <Composer lang={p.lang} disabled={p.busy} marked={p.marked} onSend={p.onSend} onClose={p.onClose} />
               {p.sheets.length > 0 && (
                 <div className="hand-over">
                   {p.sheets.map((s) => (
                     <div className="card row sheet paper" key={s.id}>
                       <span className="wrap">{s.pixels ? <Bitmap pixels={s.pixels} className="thumb" /> : <U text={`“${s.text}”`} />}</span>
-                      <Btn silent onClick={() => p.onSheet(s)}>{tr("HAND PAPER", "遞紙條")}</Btn>
+                      <Btn silent disabled={p.busy} onClick={() => p.onSheet(s)}>{tr("HAND PAPER", "遞紙條")}</Btn>
                     </div>
                   ))}
                 </div>

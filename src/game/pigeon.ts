@@ -1,7 +1,7 @@
 // Query Pigeons. Carried over from the original: sums and conversions are solved
 // locally, other questions are asked of free public language model endpoints.
 import { solve } from "./calc.js";
-import { complete } from "./ai";
+import { generate } from "./ai";
 import type { Pair } from "./i18n";
 import type { Question } from "./questions";
 
@@ -34,7 +34,7 @@ export const FARE: Record<Flight, number> = { lender: 2, state: 6 };
 export async function ask(question: string, signal: AbortSignal): Promise<{ answer: string } | { fail: "declined" | "lost" }> {
   const local = solve(question);
   if (local !== null) return { answer: local };
-  const reply = await complete(SYSTEM, question, signal, { patience: 60000, timeout: 25000 });
+  const reply = await generate(SYSTEM, question, signal, { timeout: 25000, temperature: 0 });
   const answer = tidy(reply ?? "");
   if (/^decline/i.test(answer)) return { fail: "declined" };
   return answer ? { answer } : { fail: "lost" };

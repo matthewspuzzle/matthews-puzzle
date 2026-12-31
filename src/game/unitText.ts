@@ -1,7 +1,7 @@
 // Finds the unit symbols inside running text, so that they can be set in bold.
 // Only how text looks is decided here: nothing the game compares or stores changes.
 import { CATEGORIES, symbol, variants } from "./units";
-import { MARK, MARKED } from "./mark";
+import { MARK, MARKED, PLAIN_MARK } from "./mark";
 
 export type Span = [start: number, end: number];
 
@@ -50,7 +50,7 @@ export function notePick(word: string, isUnit: boolean) {
 
 export function unitSpans(text: string): Span[] {
   // letters among the digits of another base are never units
-  if (text.includes(MARK)) {
+  if (text.includes(MARK) || text.includes(PLAIN_MARK)) {
     let at = 0;
     return text.split(MARKED).flatMap((part, i) => {
       const start = at;
@@ -88,6 +88,8 @@ function isUnit(text: string, start: number, end: number, s: string, seen: boole
   // "500 cm in m": what a quantity is turned into
   const target = seen && /(\s(into|to|in)\s|→\s*|=\s*\?\s*|換算成\s*|換成\s*)$/.test(lead);
   if (!numbered && !target) return false;
+  // "9 Ms. Lang" is a lady, not nine megaseconds
+  if (s === "Ms" && /^\.\s*[A-Z]/.test(rest)) return false;
   if (/\d$/.test(lead) && (SUFFIX.test(s) || (s === "s" && DECADE.test(lead)))) return false;
   // Chinese measure words run straight on into what they count
   if (CJK.test(s[0]) && CJK.test(rest[0] ?? "")) return false;

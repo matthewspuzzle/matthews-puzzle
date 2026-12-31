@@ -1,93 +1,80 @@
-// Shared access to free language model endpoints, used by the Query Pigeons, the
-// POSTman and the walk-in customers. They are keyless and tightly rate limited,
-// and their free models change, so: requests go out one at a time, each endpoint
-// keeps its own cooldown, a retired model is set aside, and everything that
-// depends on them has an offline fallback.
+// Every mind in the game speaks through Google's Gemini API: the lenders, the
+// POSTman, the customers and the Query Pigeons. Each caller brings its own
+// system prompt, so each character is its own mind. The free tier is rate
+// limited and may be unreachable, so a model that refuses is rested for a while
+// and every caller has an offline fallback.
 
-const ENDPOINTS = [
-  // Pollinations allows one anonymous reply every 45 seconds per network
-  { url: "https://text.pollinations.ai/openai", model: "openai-fast", key: "", readyAt: 0 },
-  { url: "https://api.llm7.io/v1/chat/completions", model: "fast", key: "unused", readyAt: 0 },
-  { url: "https://api.llm7.io/v1/chat/completions", model: "gpt-oss:20b", key: "unused", readyAt: 0 },
-];
+const KEY = import.meta.env.VITE_GEMINI_API_KEY ?? "";
 
-const sleep = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const stop = () => { clearTimeout(t); reject(new Error("aborted")); };
-    const t = window.setTimeout(() => { signal.removeEventListener("abort", stop); resolve(); }, ms);
-    signal.addEventListener("abort", stop, { once: true });
-  });
-
-let queue: Promise<unknown> = Promise.resolve();
-const inTurn = <T>(job: () => Promise<T>) => {
-  const next = queue.then(job, job);
-  queue = next.catch(() => {});
-  return next;
-};
-
-/** Seconds a refusal asks us to wait, from the header or from the message body. */
-async function retryAfter(res: Response) {
-  const header = Number(res.headers.get("retry-after"));
-  if (header > 0) return header;
-  const body = await res.text().catch(() => "");
-  return Number(/(?:after|in)\s+(\d+)\s*s/i.exec(body)?.[1]) || 30;
-}
-
-type Options = {
-  /** Keep trying for this long. */
-  patience: number;
-  /** Longest a single request may take. */
-  timeout: number;
-};
+/** Fastest first; the next is tried when one is busy or has been retired. */
+const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview"].map((id) => ({ id, readyAt: 0 }));
 
 export const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+export const hasAI = () => !!KEY && !offline();
 
-/** The first non-empty reply, or null if nothing answered in time. Throws only when aborted. */
-export async function complete(system: string, user: string, signal: AbortSignal, { patience, timeout }: Options): Promise<string | null> {
-  const deadline = Date.now() + patience;
-  const check = () => { if (signal.aborted) throw new Error("aborted"); };
-  while (Date.now() < deadline && !offline()) {
-    for (const ep of ENDPOINTS) {
-      const reply = await inTurn(async () => {
-        check();
-        const left = deadline - Date.now();
-        if (ep.readyAt > Date.now() || left <= 0) return null;
-        const ctl = new AbortController();
-        const t = window.setTimeout(() => ctl.abort(), Math.min(timeout, left));
-        const stop = () => ctl.abort();
-        signal.addEventListener("abort", stop);
-        try {
-          const res = await fetch(ep.url, {
-            method: "POST",
-            signal: ctl.signal,
-            headers: { "Content-Type": "application/json", ...(ep.key && { Authorization: `Bearer ${ep.key}` }) },
-            body: JSON.stringify({ model: ep.model, temperature: 0, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-          });
-          if (res.ok) {
-            const json = await res.json();
-            const content = String(json?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-            if (content) return content;
-            ep.readyAt = Date.now() + 4000;
-          } else if (res.status === 402 || res.status === 429) {
-            ep.readyAt = Date.now() + (Math.min(await retryAfter(res), 3600) + 1) * 1000;
-          } else if (res.status >= 400 && res.status < 500) {
-            // the model or the free tier has gone: leave it alone for a while
-            ep.readyAt = Date.now() + 600000;
-          } else ep.readyAt = Date.now() + 8000;
-        } catch {
-          ep.readyAt = Date.now() + 4000;
-        } finally {
-          clearTimeout(t);
-          signal.removeEventListener("abort", stop);
-        }
-        return null;
+export type Turn = { role: "user" | "model"; text: string };
+type Options = {
+  timeout?: number;
+  temperature?: number;
+  /** Ask for a JSON reply. */
+  json?: boolean;
+  /** A PNG data URL the character can look at. */
+  image?: string;
+  history?: Turn[];
+};
+
+/** The reply, or null if nothing answered in time. Throws only when aborted. */
+export async function generate(system: string, user: string, signal: AbortSignal, { timeout = 8000, temperature = 0.9, json, image, history = [] }: Options = {}): Promise<string | null> {
+  if (!hasAI()) return null;
+  const parts: object[] = [{ text: user }];
+  if (image) parts.push({ inlineData: { mimeType: "image/png", data: image.slice(image.indexOf(",") + 1) } });
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [...history.map((t) => ({ role: t.role, parts: [{ text: t.text }] })), { role: "user", parts }],
+    generationConfig: { temperature, ...(json && { responseMimeType: "application/json" }) },
+  });
+  const deadline = Date.now() + timeout * 2;
+  for (const model of MODELS) {
+    if (signal.aborted) throw new Error("aborted");
+    const left = deadline - Date.now();
+    if (left <= 500) break;
+    if (model.readyAt > Date.now()) continue;
+    const ctl = new AbortController();
+    const t = window.setTimeout(() => ctl.abort(), Math.min(timeout, left));
+    const stop = () => ctl.abort();
+    signal.addEventListener("abort", stop);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent`, {
+        method: "POST",
+        signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+        body,
       });
-      check();
-      if (reply) return reply;
+      if (res.ok) {
+        const data = await res.json();
+        const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string; thought?: boolean }) => (p.thought ? "" : p.text ?? "")).join("").trim();
+        if (text) return text;
+      } else model.readyAt = Date.now() + (res.status === 429 ? 30000 : res.status >= 500 ? 8000 : 600000);
+    } catch {
+      model.readyAt = Date.now() + 5000;
+    } finally {
+      clearTimeout(t);
+      signal.removeEventListener("abort", stop);
     }
-    const soonest = Math.min(...ENDPOINTS.map((e) => e.readyAt));
-    if (soonest >= deadline) break;
-    await sleep(Math.max(1000, soonest - Date.now()), signal);
   }
+  if (signal.aborted) throw new Error("aborted");
   return null;
+}
+
+/** A JSON reply, parsed; null if there was none or it could not be read. */
+export async function generateJSON<T>(system: string, user: string, signal: AbortSignal, options: Options = {}): Promise<T | null> {
+  const raw = await generate(system, user, signal, { ...options, json: true });
+  if (!raw) return null;
+  try {
+    const from = raw.search(/[[{]/);
+    const to = Math.max(raw.lastIndexOf("}"), raw.lastIndexOf("]"));
+    return JSON.parse(raw.slice(from, to + 1)) as T;
+  } catch {
+    return null;
+  }
 }
