@@ -22,10 +22,14 @@ function corsHeaders(req, env) {
   const allow = allowed.includes("*") ? "*" : allowed.includes(origin) ? origin : "";
   const h = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Access-Control-Request-Private-Network",
     "Access-Control-Max-Age": "86400",
   };
-  if (allow) h["Access-Control-Allow-Origin"] = allow;
+  if (allow) {
+    h["Access-Control-Allow-Origin"] = allow;
+    // Lets an https page (e.g. a test console) reach a localhost proxy during development.
+    h["Access-Control-Allow-Private-Network"] = "true";
+  }
   return h;
 }
 

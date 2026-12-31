@@ -35,7 +35,9 @@ function corsHeaders(req) {
   return {
     ...(allow ? { "Access-Control-Allow-Origin": allow } : {}),
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Access-Control-Request-Private-Network",
+    // Lets an https page (e.g. a test console) reach a localhost proxy during development.
+    ...(allow ? { "Access-Control-Allow-Private-Network": "true" } : {}),
     "Access-Control-Max-Age": "86400",
   };
 }
