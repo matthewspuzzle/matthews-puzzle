@@ -54,7 +54,7 @@ export default function ChessBoard(p: Props) {
     : `${game.white ? tr("White to move.", "白方走棋。") : tr("Black to move.", "黑方走棋。")}${check ? ` ${tr("Check!", "將軍！")}` : ""}`;
 
   return (
-    <Window title={tr("CHESS BOARD", "西洋棋盤")} onClose={p.onClose} station>
+    <Window title={tr("CHESS BOARD", "西洋棋盤")} onClose={p.onClose} station className="chess-window">
       <div className="scroll grow">
         <div className="station">
           <p className="center-text" role="status">{status}</p>

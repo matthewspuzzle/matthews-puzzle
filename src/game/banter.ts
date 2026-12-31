@@ -35,6 +35,12 @@ const TOPICS: [string, RegExp][] = [
   ["name-ask", /what('s| is) my name|do you (know|remember) my name|我叫什麼|我的名字/],
   ["teach", /\b(remember (that|this)?|from now on|always|never|don't forget|the rule is|let me teach|you should|please (always|don't))\b|記住|以後|記得|別忘|規矩是|教你/],
   ["recall", /what (do|did) you remember|do you remember|what have i (told|taught)|你記得|還記得|我教過|我說過/],
+  ["where", /where('s| is| are)\b(?!.*\b(you|everyone|the team)\b).*(librar|book|shel|abacus|map|typewriter|drawing|chess|ledger|counter|pigeon|post ?man|bell|telephone|phone|cat|plant|bench|desk|door|stair|till)|(藏書架|書櫃|算盤|地圖|打字機|繪圖桌|棋盤|帳簿|櫃台|鴿|郵差|電話|貓|盆栽|長椅|門|樓梯|錢櫃)[^，。]{0,4}在(哪|那裡嗎)/],
+  ["mind", /\bmind slots?\b|\bremember button\b|心智/],
+  ["backpack", /backpack|背包/],
+  ["catalogue", /catalog|card drawer|目錄/],
+  ["hire", /\b(hire|hiring|apprentice|archivist|pigeon keeper|town crier)\b|僱|學徒|檔案員|養鴿人|報子/],
+  ["lender", /knowledge lender|what is this (place|shop)|what do we (do|sell)|知識行(?!員)|我們是做什麼|這是什麼店/],
   ["sorry", /sorry|apologi[sz]e|my fault|forgive|對不起|抱歉|不好意思|原諒/],
   ["insult", /stupid|idiot|useless|lazy|fire you|shut up|hate you|dumb|笨|蠢|沒用|懶|閉嘴|開除|討厭/],
   ["thanks", /thank|good (job|work)|well done|proud of you|謝|做得好|辛苦|厲害|很棒/],
@@ -91,11 +97,31 @@ export const topicOf = (raw: string) => {
   return TOPICS.find(([, re]) => re.test(t))?.[0] ?? "other";
 };
 
+/** Where things stand in the room, as it is drawn. */
+const SPOTS_SAID: [RegExp, Pair][] = [
+  [/abacus|算盤/, ["The abacus is on the third little table, between the drawing desk and the chess board.", "算盤在第三張小桌上，繪圖桌和棋盤中間。"]],
+  [/map|地圖/, ["The city map hangs in its walnut frame on the back wall, between the bookcases and the pigeons' window.", "城市地圖掛在後牆胡桃木框裡，書櫃和鴿子窗之間。"]],
+  [/typewriter|打字機/, ["The typewriter is on the first little table, in front of the bookcases.", "打字機在書櫃前第一張小桌上。"]],
+  [/drawing|繪圖桌/, ["The drawing desk is the second little table, right beside the typewriter.", "繪圖桌是第二張小桌，就在打字機旁邊。"]],
+  [/chess|棋盤/, ["The chess board is on the fourth little table, towards the ledger.", "棋盤在第四張小桌上，靠近帳簿那邊。"]],
+  [/ledger|帳簿/, ["The ledger is open on its lectern by the foot of the stairs.", "帳簿攤在樓梯口的帳簿台上。"]],
+  [/pigeon|鴿/, ["The Query Pigeons perch at their window, right of the city map.", "查詢信鴿停在城市地圖右邊的窗口。"]],
+  [/post ?man|郵差|stair|樓梯/, ["Up the stairs on the right. The POSTman sits at his desk up there.", "右邊樓梯上去，郵差就坐在樓上那張桌子。"]],
+  [/librar|book|shel|藏書架|書櫃/, ["The library is the four bookcases along the back wall, on the left.", "藏書架就是後牆左邊那四座書櫃。"]],
+  [/counter|bell|till|櫃台|錢櫃/, ["The counter is in the middle at the front, on the red rug, with the bell, the store telephone and the till.", "櫃台在前面正中的紅地毯上，有鈴、店裡的電話和錢櫃。"]],
+  [/\bcat\b|貓/, ["The cat is pacing the floor somewhere. It keeps its own hours.", "貓在地板上踱步呢。牠有自己的作息。"]],
+  [/plant|盆栽/, ["The potted plant is by the left wall, under the first bookcase.", "盆栽在左牆邊，第一座書櫃旁。"]],
+  [/bench|長椅/, ["The bench is at the front right, near Ms. Lang's desk.", "長椅在右前方，郎女士桌子附近。"]],
+  [/door|門/, ["The street door is on the left wall, by Mr. Jimmy's desk.", "大門在左牆，吉米先生桌子旁邊。"]],
+  [/telephone|phone|電話/, ["The store telephone is on the counter. Mr. Jimmy and Ms. Lang have telephones on their desks too.", "店裡的電話在櫃台上。吉米先生和郎女士桌上也各有一部。"]],
+  [/desk|桌/, ["Mr. Jimmy's desk is front left, Brother Khalid's beside it, Ms. Lang's front right.", "吉米先生的桌子在左前方，哈立德兄弟在他旁邊，郎女士在右前方。"]],
+];
+
 /** Subjects that could give a proctored paper away. */
 const CRIB = new Set(["add", "sub", "mul", "div", "bases", "formats", "units", "wiki", "map", "abacus", "books"]);
 
 // ---------------------------------------------------------------- the lines
-const BOOK_USE: Record<string, Pair> = {
+export const BOOK_USE: Record<string, Pair> = {
   add: ["sums that put numbers together", "把數目加起來的題"],
   sub: ["what is left over after taking some away", "拿走之後剩多少的題"],
   mul: ["so many crates of so many each", "幾箱、每箱幾個的題"],
@@ -164,6 +190,31 @@ function moneyLine(s: Shop, who: StaffId): Pair {
 }
 
 const SIMPLE: Record<string, Voices> = {
+  mind: {
+    jimmy: [["Your eight Mind slots, boss. Pick the words, hit REMEMBER, and they stay put. Wish I had eight.", "你那八格心智啊，老闆。點好字、按「記憶」，就留住啦。我要是也有八格就好了。"]],
+    lang: [["The Mind holds eight slots. REMEMBER what you pick, mark a slot to use it, FORGET the rest.", "心智有八格。選了字就「記憶」，要用就標記，其餘「遺忘」。"]],
+    khalid: [["The Mind slots! I pick words from the page and REMEMBER them. I wish my own head had a FORGET button.", "心智格！從書頁點字，然後「記憶」。我真希望自己腦袋也有「遺忘」鍵。"]],
+  },
+  backpack: {
+    jimmy: [["Backpack takes six sheets, typed or drawn. Don't lose a customer's answer in there.", "背包裝得下六張紙，打的畫的都行。別把客人的答案埋在裡面喔。"]],
+    lang: [["Your backpack holds six sheets. Hand one over at the counter, or rip it up.", "你的背包能放六張紙。到櫃台遞出去，或者撕掉。"]],
+    khalid: [["Typed sheets and sketches wait in your backpack until you hand them over, yes? Six at most.", "打字稿和素描紙先放背包，遞出去才算，對嗎？最多六張。"]],
+  },
+  catalogue: {
+    jimmy: [["The card catalogue? Pull it out and the whole Lender's in there. Saves your legs.", "目錄櫃？拉出來，整間知識行都在裡面。省腳力。"]],
+    lang: [["The card catalogue reaches every desk and shelf. Walking there is still good manners.", "目錄櫃能到每張桌、每個架。不過親自走過去，仍是禮貌。"]],
+    khalid: [["I like the card catalogue. When I get lost between the desks, it knows where everything is.", "我喜歡目錄櫃。我在桌子之間迷路時，它知道每樣東西在哪。"]],
+  },
+  hire: {
+    jimmy: [["Hired help's in the ledger: Apprentice, Archivist, Pigeon Keeper, Town Crier. Every one wants wages.", "僱人要翻帳簿：學徒、檔案員、養鴿人、街頭報子。個個都要工錢。"]],
+    lang: [["The ledger lists who may be hired. Count the wages against the rent before you sign.", "帳簿上列了可僱的人手。簽之前，先把工錢跟房租算清楚。"]],
+    khalid: [["If we hire an Apprentice, is he newer than me? The ledger on the lectern says who we can have.", "如果僱了學徒，他是不是比我更新？帳簿台上寫著可以僱誰。"]],
+  },
+  lender: {
+    jimmy: [["A Knowledge Lender, boss! Folk bring a question, we find it in the Knowledge Books, they pay N$. Lovely trade.", "知識行嘛老闆！客人帶問題來，我們翻知識之書找答案，收 N$。好生意。"]],
+    lang: [["This is a Knowledge Lender. We lend what we can read correctly, and we may refuse the rest.", "這裡是知識行。查得準的才借出去，其餘可以拒絕。"]],
+    khalid: [["It is a Knowledge Lender. I am still amazed people pay us to open a book carefully.", "這是知識行。客人付錢請我們仔細翻書，我到現在還覺得很神奇。"]],
+  },
   intro: {
     jimmy: [["Jimmy. Lender, pigeon fancier, finest tea in the Lender. I can look things up, take the counter, or send a Query Pigeon.", "吉米。知識行員、愛鴿人、本行泡茶第一。查書、看櫃台、放查詢信鴿，我都行。"]],
     lang: [["Lang. Lender. I research in the Knowledge Books, mind the counter, send queries, and dislike repeating myself.", "敝姓郎，知識行員。查知識之書、看櫃台、寄查詢都做。不喜歡重複自己。"]],
@@ -309,6 +360,15 @@ export function banter(s: Shop, who: StaffId, heard: string, prior: Said[] = [],
     return line;
   };
 
+  const place = (): Pair | null => {
+    const spot = SPOTS_SAID.find(([re]) => re.test(t))?.[1];
+    if (!spot) return null;
+    return join(pick(`${who}:where`, {
+      jimmy: [["Easy, boss.", "簡單啦老闆。"], ["Right there, look.", "喏，就在那兒。"]],
+      lang: [["You walk past it daily.", "你每天都走過它。"], ["Pay attention.", "留神些。"]],
+      khalid: [["Oh, I know this one!", "啊，這個我知道！"], ["I learned it on my first day.", "我第一天就記住了。"]],
+    }[who]), spot);
+  };
   if (who === "khalid" && answering && !["insult", "sorry", "thanks", "greet", "bye", "how", "doing"].includes(topic) && !/[?？]$/.test(t)) {
     note("khalid", `The boss taught me: ${raw.slice(0, 110)}`);
     return pick("khalid:learnt", [
@@ -324,6 +384,13 @@ export function banter(s: Shop, who: StaffId, heard: string, prior: Said[] = [],
     }[who]);
   }
   switch (topic) {
+    case "where": {
+      const line = place();
+      if (!line) break;
+      return prior.some((p) => p.topic === "where")
+        ? ({ jimmy: ["What they said. Follow your nose.", "跟他們說的一樣。照著走就是了。"], lang: ["As you were told.", "剛才已經告訴你了。"], khalid: ["Yes, that is where I saw it too.", "對，我也是在那裡看到的。"] }[who] as Pair)
+        : line;
+    }
     case "name-tell": {
       const name = /(?:my name is|call me|i am called)\s+([a-z][a-z'-]{0,20})/i.exec(raw)?.[1] ?? /(?:我叫|叫我)\s*([^\s，。！,.!]{1,8})/.exec(raw)?.[1];
       if (!name) break;

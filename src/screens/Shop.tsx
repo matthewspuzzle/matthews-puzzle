@@ -18,8 +18,8 @@ import { GREY, JIMMY, KHALID, LANG, POSTMAN, bodyFrom } from "../pixel/folk";
 import { hasAI } from "../game/ai";
 import { customerThinks, khalidWonders, postmanThinks, staffThinks } from "../game/minds";
 import { logLine, markAsked, note } from "../game/memory";
-import { banter, khalidAsked, meantFor, topicOf, type Said } from "../game/banter";
-import { scene, theBook } from "../game/world";
+import { BOOK_USE, banter, khalidAsked, meantFor, topicOf, type Said } from "../game/banter";
+import { scene, teamSoFar } from "../game/world";
 import { judge } from "../game/judge";
 import { FARE, ask, fetchAnswer, type Flight } from "../game/pigeon";
 import type { Chess } from "../game/chess";
@@ -323,6 +323,7 @@ export default function ShopScreen(props: Props) {
     think1(key, (signal) => customerThinks({
       name: c.name[0], persona: c.persona, mind: c.mind, motive: c.motive, from: c.from && { bright: "Bright's", arcade: "the Arcade", tsang: "Tsang's" }[c.from],
       question: c.q.text[0], accept: c.q.accept, wantsDrawing: !!c.q.draw, grey: c.kind === "grey", history: log.slice(-8), asking: c.asking?.q[0], mayAsk,
+      around: c.channel === "phone" ? "You are on the telephone, so you cannot see the shop." : `You ${c.channel === "paper" ? "handed a slip of paper in" : "stand"} at the marble-topped counter of the Lender, on a red rug: the bell, store telephone and till before you, bookcases, a framed city map and the pigeons' window behind, the lenders' desks either side. It is ${shop.clock(s.minutes)}. You have not been told the weather, so do not mention it.`,
     }, unmark(given.text ?? ""), signal, given.pixels && pngOf(given.pixels)), (r) => {
       c.hold = false;
       if (!s.queue.some((x) => x.id === c.id) || s.phase !== "open" || c.q !== q) return;
@@ -440,12 +441,10 @@ export default function ShopScreen(props: Props) {
     const w = s.staff[id];
     return [
       mode === "mingle" ? "A free day: the shop is closed to customers; the team may chat, plan, study and give each other feedback." : mode === "quirky" ? "A proctored exam shift: lenders may talk but must not give answers or help." : "A working day in the shop.",
-      `Day ${s.day}, ${shop.clock(s.minutes)}. Till N$ ${s.money}. Reputation ${s.rep}/100.`,
-      `Your mood: ${w.mood} (-3 furious to 3 delighted). You are ${people.TASK_SAYS[w.task][0]}${w.book ? `, holding ${theBook(w.book)[0]}` : ""}.`,
+      `Day ${s.day}. Your mood: ${w.mood} (-3 furious to 3 delighted).`,
       scene(world, id),
-      mode === "quirky" ? "Never state any fact, number or unit that could help answer a customer's question, even if asked." : asked ? `The customer waiting on a question (${asked.name[0]}) asked: "${asked.q.text[0]}". Do not answer it yourself in this reply.` : "No customer is waiting.",
-      s.emergency ? `There is an emergency: ${s.emergency.kind}.` : "",
-    ].join(" ");
+      mode === "quirky" ? "Never state any fact, number or unit that could help answer a customer's question, even if asked." : asked ? `The customer the boss is attending to (${asked.name[0]}) asked: "${asked.q.text[0]}". Do not answer it yourself in this reply.` : "",
+    ].filter(Boolean).join(" ");
   };
   const tellStaff = (id: people.StaffId, text: string, paper = false, pixels?: boolean[], order?: "help" | "serve" | "pigeon" | "dropbook") => {
     if (thinking.current.has(id)) return;
@@ -482,6 +481,7 @@ export default function ShopScreen(props: Props) {
     const prior: Said[] = [];
     const words = unmark(text);
     const answering = khalidAsked(world);
+    const earlier = teamSoFar({ ...world, team: s.team.slice(0, -1) });
     // anyone called by name speaks first
     const called: [people.StaffId, RegExp][] = [["jimmy", /jimmy|吉米/i], ["lang", /\blang\b|郎/i], ["khalid", /khalid|哈立德/i]];
     const first = called.filter(([, re]) => re.test(words)).map(([id]) => id);
@@ -492,7 +492,7 @@ export default function ShopScreen(props: Props) {
       for (const id of order) {
         speaking.current = id;
         redraw();
-        let r = hasAI() ? await staffThinks(id, words, `${situationOf(id, null)} This is a team talk with all of you present. ${heard.length ? `Already said just now: ${heard.join(" / ")}. Add something of your own; answer each other if you like; do not repeat them.` : ""}`, signal) : null;
+        let r = hasAI() ? await staffThinks(id, words, `${situationOf(id, null)} This is a team talk: the three of you are each at your own table, listening to the boss. ${earlier} ${heard.length ? `Already said just now, in answer to the boss: ${heard.join(" / ")}. Add something of your own; You have heard them: take a different angle, react to a colleague by name if it is natural (agree, tease, correct), and do not reuse their opening words, their idea, or the thing they mentioned (if one brought up the cat or the tea, you don't). Talk in turns like people round a table: one or two short sentences, under 110 English characters (or 40 Chinese characters) in all.` : "You answer first."}`, signal) : null;
         if (signal.aborted) return;
         // out of reach, or no model at all: they still answer for themselves
         if (!r) {
@@ -537,7 +537,7 @@ export default function ShopScreen(props: Props) {
     const before = s.talks.postman;
     people.push(world, "postman", "you", [text, text], paper);
     (paper ? sfx.paper : sfx.say)();
-    think1("postman", (signal) => postmanThinks(unmark(text), s.emergency?.kind ?? null, s.warned, signal), (r) => {
+    think1("postman", (signal) => postmanThinks(unmark(text), s.emergency?.kind ?? null, s.warned, signal, `It is ${shop.clock(s.minutes)} on ${nadirDate(s.day)[0]}. Downstairs the shop has ${shop.present(world).length} customer(s) waiting; till N$ ${s.money}.`), (r) => {
       if (!r) s.talks.postman = before;
       postmanSays(people.talkPostman(world, typed(text), paper, r ?? undefined), paper);
     });
@@ -668,6 +668,7 @@ export default function ShopScreen(props: Props) {
   const [side, setSide] = useState(false);
   const sideRef = useRef(side);
   sideRef.current = side;
+  const [leaf, setLeaf] = useState<"places" | "desk">("places");
   const showSide = (on: boolean) => {
     if (on !== sideRef.current) (on ? sfx.paper : sfx.down)();
     setSide(on);
@@ -760,7 +761,7 @@ export default function ShopScreen(props: Props) {
                 return (
                   <Btn silent key={op} className={cx("tome", `spine-${op}`)} disabled={!!who} onClick={() => openBook(op)}>
                     <Art rows={bookArt(op)} n={2} />
-                    <span>{op === "wiki" ? t("wiki") : bookName(lang, op)}{who && <small>{tr(`${people.NAMES[who][0]} has it`, `${people.NAMES[who][1]}在看`)}</small>}</span>
+                    <span>{op === "wiki" ? t("wiki") : bookName(lang, op)}{who && <small>{tr(`${people.NAMES[who][0]} has it`, `${people.NAMES[who][1]}在看`)}</small>}<small className="tome-use">{BOOK_USE[op][i]}</small></span>
                   </Btn>
                 );
               })}
@@ -788,7 +789,7 @@ export default function ShopScreen(props: Props) {
         thinker={speaking.current ? people.NAMES[speaking.current][i] : undefined}
         seats={TEAM.map((id) => {
           const w = s.staff[id];
-          return { id, name: people.NAMES[id][i], body: BODIES[id], speaking: thinking.current.has("team") && speaking.current === id, note: `${MOODS[w.mood + 3][i]} · ${people.TASK_SAYS[w.task][i]}` };
+          return { id, name: people.NAMES[id][i], speaking: thinking.current.has("team") && speaking.current === id, note: `${MOODS[w.mood + 3][i]} · ${people.TASK_SAYS[w.task][i]}` };
         })} marked={localize(markedText())} sheets={[]}
         onPick={pick} onSend={tellTeam} onKeep={keep} onClose={closeView} onSheet={() => {}}>
         {recall}
@@ -800,7 +801,7 @@ export default function ShopScreen(props: Props) {
     const tell = (text: string, paper = false) => (id === "postman" ? tellPostman(text, paper) : tellStaff(id, text, paper));
     const gone = id === "postman" && s.minutes < s.barred && !s.emergency;
     overlay = (
-      <TalkWindow key={id} lang={lang} title={id === "postman" ? tr("UPSTAIRS", "二樓") : tr("A LENDER'S DESK", "知識行員的桌前")} name={people.NAMES[id][i]} body={BODIES[id]} busy={thinking.current.has(id)}
+      <TalkWindow key={id} lang={lang} title={id === "postman" ? tr("UPSTAIRS", "二樓") : tr("A LENDER'S DESK", "知識行員的桌前")} name={people.NAMES[id][i]} body={BODIES[id]} desk={id === "postman" ? undefined : id} busy={thinking.current.has(id)}
         role={<>{people.ROLES[id][i]}{w && <><br />{MOODS[w.mood + 3][i]} · {people.TASK_SAYS[w.task][i]}{w.book ? ` · ${w.book === "wiki" ? t("wiki") : bookName(lang, w.book)}` : ""}</>}</>}
         talk={people.talkOf(world, id)} picked={picked} marked={localize(markedText())} sheets={w ? s.sheets : s.sheets.filter((x) => x.text)} closed={gone}
         onPick={pick} onSend={(text) => tell(text)} onKeep={keep} onClose={closeView}
@@ -896,6 +897,7 @@ export default function ShopScreen(props: Props) {
             <div className="encounter">
               <Loft home={shop.PIGEONS - s.pigeons.filter((p) => !p.a).length} total={shop.PIGEONS} away={s.pigeons.some((p) => !p.a)} label={`${shop.PIGEONS - s.pigeons.filter((p) => !p.a).length}/${shop.PIGEONS}`} />
             </div>
+            <p className="card fares"><span><U text={tr(`Fare by Query Pigeon: a lender N$ ${s.workers.includes("keeper") ? Math.ceil(FARE.lender / 2) : FARE.lender}, a city-state N$ ${s.workers.includes("keeper") ? Math.ceil(FARE.state / 2) : FARE.state}. Till N$ ${s.money}.`, `查詢信鴿路費：同行 N$ ${s.workers.includes("keeper") ? Math.ceil(FARE.lender / 2) : FARE.lender}，外邦城 N$ ${s.workers.includes("keeper") ? Math.ceil(FARE.state / 2) : FARE.state}。錢櫃 N$ ${s.money}。`)} /></span></p>
             {s.sheets.some((x) => x.text) ? (
               s.sheets.filter((x) => x.text).map((x) => (
                 <div className="card row" key={x.id}>
@@ -1064,9 +1066,17 @@ export default function ShopScreen(props: Props) {
               <h2>{tr("CARD CATALOGUE", "目錄櫃")}</h2>
               <span data-nokey><Btn mini aria-label={tr("Shut the drawer", "收起目錄")} onClick={() => showSide(false)}><Icon name="close" /></Btn></span>
             </div>
+            <div className="cab-tabs" role="tablist" data-nokey>
+              {([["places", tr("PLACES", "店內")], ["desk", tr("MY DESK", "案頭")]] as const).map(([id, name]) => (
+                <button type="button" role="tab" key={id} className={cx("cab-tab", leaf === id && "on")} aria-selected={leaf === id} onClick={() => { sfx.click(); setLeaf(id); }}>
+                  {name}
+                  {id === "desk" && !docked && mode !== "mingle" && waiting.length > 0 && <b>{waiting.length}</b>}
+                </button>
+              ))}
+            </div>
+            {/* both leaves share one spot, so turning between them never moves the drawer */}
             <div className="side-body scroll">
-              <div className="drawer-col">
-                {!docked && queue}
+              <div className={cx("cab-page", leaf === "places" && "on")}>
                 <nav className="stations" aria-label={tr("Stations", "店內設施")}>
                   {mode === "mingle" && <Btn silent data-key="m" className="team-card" onClick={() => { sfx.open(); open({ kind: "team" }); }}><Icon name="hat" />{tr("TEAM TALK", "全體聊天")}</Btn>}
                   {stations.filter(([id]) => mode !== "mingle" || (id !== "customer" && id !== "ledger")).map(([id, name, icon]) => (
@@ -1074,7 +1084,8 @@ export default function ShopScreen(props: Props) {
                   ))}
                 </nav>
               </div>
-              <div className="drawer-col">
+              <div className={cx("cab-page", leaf === "desk" && "on")}>
+                {!docked && queue}
                 <section className="memo">
                   {memory}
                   {s.marked.length > 0 && <div className="row center"><Btn silent data-key="f" onClick={forget}>{tr("FORGET", "遺忘")}</Btn></div>}
@@ -1096,7 +1107,7 @@ export default function ShopScreen(props: Props) {
                     })}
                   </div>
                 </section>
-                <nav className="row center" data-nokey>
+                <nav className="row center cab-menu" data-nokey>
                   <Btn onClick={props.onMenu}><Icon name="home" />{t("menu")}</Btn>
                   <Btn onClick={props.onSetup}><Icon name="gear" />{t("setup")}</Btn>
                   <Btn onClick={restart}><Icon name="again" />{t("restart")}</Btn>

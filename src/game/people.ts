@@ -102,8 +102,8 @@ const shelfFor = (c: Customer): BookId | "map" | null => {
 /** Sends them to the shelf for a customer's question. Says why not, if they won't. */
 function research(s: Shop, id: StaffId, c: Customer, forWhom: "you" | "self" | "till"): Pair | true {
   const w = s.staff[id];
-  if (s.mode === "quirky") return id === "jimmy" ? ["Proctored shift, boss. I'd love to. Can't.", "監考班次啊，老闆。想幫也幫不了。"] : ["No. It is a proctored shift and I intend to keep my licence.", "不行。今天是監考班次，我還想保住牌照。"];
-  if (c.q.tag) return id === "lang" ? ["I will not look that up. Nor should you sell it.", "這個我不查。你也不該賣。"] : ["Ooh. That one gives me the shivers. You decide, boss.", "噢，這題讓我發毛。老闆你決定吧。"];
+  if (s.mode === "quirky") return id === "khalid" ? ["I think I must not help on a proctored shift. I am sorry!", "我想監考班次我不能幫忙。對不起！"] : id === "jimmy" ? ["Proctored shift, boss. I'd love to. Can't.", "監考班次啊，老闆。想幫也幫不了。"] : ["No. It is a proctored shift and I intend to keep my licence.", "不行。今天是監考班次，我還想保住牌照。"];
+  if (c.q.tag) return id === "khalid" ? ["I do not feel right looking that one up. May I leave it to you?", "這一題查起來我心裡不安。可以交給你決定嗎？"] : id === "lang" ? ["I will not look that up. Nor should you sell it.", "這個我不查。你也不該賣。"] : ["Ooh. That one gives me the shivers. You decide, boss.", "噢，這題讓我發毛。老闆你決定吧。"];
   if (c.q.draw) return ["That wants a drawing, not a book.", "這要畫圖，不是查書。"];
   const where = shelfFor(c);
   if (!where) return ["No book of ours holds that.", "我們的書沒有這個。"];
@@ -123,6 +123,8 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
   const t = raw.toLowerCase().normalize("NFKC").trim();
   const reply = (line: Pair) => push(s, id, "them", line, id === "lang" && paper);
   const jim = id === "jimmy";
+  /** The same news in each one's own manner. */
+  const voice = (jimmy: Pair, lang: Pair, khalid: Pair) => (id === "khalid" ? khalid : jim ? jimmy : lang);
   // answering Brother Khalid's question is teaching him, not ordering him
   const answering = !brain && id === "khalid" && khalidAsked(s) && !has(BUTTONED, t);
   const talking = answering || has(ASKING, t);
@@ -136,47 +138,47 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
 
   if (!brain && has(SORRY, t)) {
     w.mood = clamp(w.mood + 2);
-    return reply(jim ? ["Aw, already forgotten. Mostly.", "哎呀，早忘了。大半忘了。"] : ["Noted. Do not make a habit of needing to say it.", "知道了。別讓道歉變成習慣。"]);
+    return reply(voice(["Aw, already forgotten. Mostly.", "哎呀，早忘了啦。大半忘了。"], ["Noted. Do not make a habit of needing to say it.", "知道了。別讓道歉變成習慣。"], ["Oh, please, it is all right. I have made bigger mistakes before breakfast.", "噢，沒關係的。我早餐前犯的錯都比這大。"]));
   }
   if (!brain && has(INSULT, t)) {
     w.mood = clamp(w.mood - 2);
     release(s, id);
     set(w, "stroll", 15);
-    return reply(jim ? ["Right. I'm going for a walk before I say something.", "行。我出去走走，免得說錯話。"] : ["You will not speak to me that way.", "請不要用這種語氣跟我說話。"]);
+    return reply(voice(["Right. I'm going for a walk before I say something.", "行。我出去走走，免得說錯話。"], ["You will not speak to me that way.", "請不要用這種語氣跟我說話。"], ["...I see. I will walk a little and think about what I did wrong.", "……我明白了。我走一走，想想自己哪裡做錯了。"]));
   }
   if (is("dropbook", DROPBOOK)) {
-    if (!w.book) return reply(["I am not holding a book.", "我手上沒有書。"]);
-    if (w.mood < -1) return reply(["When I have finished.", "等我看完。"]);
+    if (!w.book) return reply(voice(["Look, boss: empty hands. No book.", "你看，老闆，兩手空空，沒拿書。"], ["I am not holding a book.", "我手上沒有書。"], ["I am not holding any Knowledge Book, boss.", "我手上沒有拿知識之書，老闆。"]));
+    if (w.mood < -1) return reply(voice(["When I'm done with it.", "等我看完啦。"], ["When I have finished.", "等我看完。"], ["May I finish this page first?", "可以讓我先看完這一頁嗎？"]));
     release(s, id);
     set(w, "desk", 10);
-    return agree(jim ? ["All yours, boss.", "給你，老闆。"] : ["Very well. Mind my place.", "好吧。別弄亂我的書籤。"]);
+    return agree(voice(["All yours, boss.", "給你啦，老闆。"], ["Very well. Mind my place.", "好吧。別弄亂我的書籤。"], ["Of course! Here. I marked my place with a slip.", "好的！給你。我用字條夾著我看到的地方。"]));
   }
   if (!brain && has(DOING, t)) return reply(banter(s, id, raw));
   if (is("pigeon", PIGEON)) {
-    if (s.mode === "quirky") return reply(["No pigeons in a proctored shift.", "監考班次不准放鴿子。"]);
-    if (busy(w)) return reply(["One thing at a time.", "一件一件來。"]);
-    if (!counter || !counter.q.accept.length) return reply(["A pigeon needs a question. Nobody at the counter has a sensible one.", "鴿子也得有問題可帶。櫃台那位沒有像樣的問題。"]);
+    if (s.mode === "quirky") return reply(voice(["Proctored shift, boss. The birds stay in.", "監考班次啊老闆，鴿子不能放。"], ["No pigeons in a proctored shift.", "監考班次不准放鴿子。"], ["I think no Query Pigeons fly on a proctored shift.", "我想監考班次是不能放查詢信鴿的。"]));
+    if (busy(w)) return reply(voice(["Hang on, I've only got two hands.", "等等，我只有兩隻手啊。"], ["One thing at a time.", "一件一件來。"], ["I am still doing the last thing. One moment, please?", "我上一件還沒做完。可以等一下嗎？"]));
+    if (!counter || !counter.q.accept.length) return reply(voice(["Send her off with what? Nothing at the counter a pigeon can carry.", "放牠去幹嘛？櫃台那邊沒有鴿子能帶的問題。"], ["A pigeon needs a question. Nobody at the counter has a sensible one.", "鴿子也得有問題可帶。櫃台那位沒有像樣的問題。"], ["What should the pigeon ask? I do not see a question for it at the counter.", "要讓鴿子問什麼呢？櫃台沒有可以讓牠帶的問題。"]));
     set(w, "pigeon", int(14, 20), null, { customer: counter.id, for: "you" });
-    return agree(jim ? ["I'll send Buttercup. She's the clever one.", "我放「奶油」去。牠最聰明。"] : ["I shall send a query. You will have the reply in writing.", "我去寄查詢。回覆會寫在紙上給你。"]);
+    return agree(voice(["I'll send Buttercup. She's the clever one.", "我放「奶油」去。牠最聰明。"], ["I shall send a query. You will have the reply in writing.", "我去寄查詢。回覆會寫在紙上給你。"], ["I will tie the question on very carefully and send a Query Pigeon.", "我會把問題綁好，放一隻查詢信鴿出去。"]));
   }
   if (brain ? brain.intent === "serve" : !talking && has(SERVE, t) && !has(HELPME, t)) {
-    if (s.mode === "quirky") return reply(["Not on a proctored shift.", "監考班次不行。"]);
-    if (!counter) return reply(["There is nobody to serve.", "沒有客人要招呼。"]);
-    if (busy(w)) return reply(["I am already on something.", "我手上有事。"]);
-    if (w.mood < -1) return reply(jim ? ["Serve 'em yourself today.", "今天你自己招呼吧。"] : ["No.", "不。"]);
+    if (s.mode === "quirky") return reply(voice(["Not while the proctor's about.", "監考的在，不行啦。"], ["Not on a proctored shift.", "監考班次不行。"], ["I am not allowed to on a proctored shift. I am sorry.", "監考班次我不可以。對不起。"]));
+    if (!counter) return reply(voice(["Serve who? The counter's bare.", "招呼誰啊？櫃台空空的。"], ["There is nobody to serve.", "沒有客人要招呼。"], ["I looked, and there is nobody at the counter.", "我看了，櫃台沒有客人。"]));
+    if (busy(w)) return reply(voice(["Got my hands full, boss.", "手上正忙呢，老闆。"], ["I am already on something.", "我手上有事。"], ["I am in the middle of something. After this?", "我正在忙一件事。做完再去好嗎？"]));
+    if (w.mood < -1) return reply(voice(["Serve 'em yourself today.", "今天你自己招呼吧。"], ["No.", "不。"], ["...I would rather not, just now.", "……我現在不太想。"]));
     const why = research(s, id, counter, "till");
-    return why === true ? agree(jim ? ["Leave 'em to me!", "交給我！"] : ["I will attend to them.", "我來處理。"]) : reply(why);
+    return why === true ? agree(voice(["Leave 'em to me!", "交給我！"], ["I will attend to them.", "我來處理。"], ["I will go! Please tell me afterwards if I did it properly.", "我去！之後請告訴我做得對不對。"])) : reply(why);
   }
   if (is("help", HELPME)) {
-    if (!counter) return reply(["Help with what? The counter is empty.", "幫什麼？櫃台沒人啊。"]);
-    if (busy(w)) return reply(["I am in the middle of one already.", "我正忙著一題。"]);
-    if (w.mood < -1) return reply(jim ? ["Nope. Still sore.", "不幹。氣還沒消。"] : ["Not until I hear an apology.", "先道歉。"]);
+    if (!counter) return reply(voice(["Help with what? Counter's empty.", "幫什麼？櫃台沒人啊。"], ["With what? The counter is empty.", "幫什麼？櫃台沒有人。"], ["I would love to, but with what? The counter is empty.", "我很想幫，可是幫什麼呢？櫃台沒人。"]));
+    if (busy(w)) return reply(voice(["Still chewing on the last one.", "上一題我還在啃呢。"], ["I am in the middle of one already.", "我正忙著一題。"], ["I am still on the other question. I am slow, sorry.", "我還在查另一題。我比較慢，對不起。"]));
+    if (w.mood < -1) return reply(voice(["Nope. Still sore.", "不幹。氣還沒消。"], ["Not until I hear an apology.", "先道歉。"], ["My head is not quiet enough yet. Give me a little while.", "我心裡還沒靜下來。給我一點時間。"]));
     if (jim && s.mode === "easy" && Math.random() < 0.12) {
       set(w, "stroll", 8);
       return reply(["After my tea. Ask me in a minute.", "喝完這口茶。等一下再叫我。"]);
     }
     const why = research(s, id, counter, "you");
-    return why === true ? agree(jim ? ["On it! Give me a tick.", "馬上！等我一下。"] : ["Very well. I shall write it down for you.", "好。我寫給你。"]) : reply(why);
+    return why === true ? agree(voice(["On it! Give me a tick.", "馬上！等我一下。"], ["Very well. I shall write it down for you.", "好。我寫給你。"], ["Yes! I will find the page. Please do not watch too closely.", "好！我去找那一頁。請別盯著我看。"])) : reply(why);
   }
   if (id !== "khalid" && has(THANKS, t)) w.mood = clamp(w.mood + 1);
   return reply(banter(s, id, raw, [], answering));

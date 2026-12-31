@@ -12,6 +12,8 @@ import { sfx } from "../game/audio";
 import { DEFAULT_LOOK } from "../game/cosmetics";
 import { person, type Body } from "../pixel/folk";
 import { Bitmap } from "./Drawer";
+import DeskArt from "./DeskArt";
+import type { StaffId } from "../game/people";
 import { Btn, Window, Words, cx, type PickFn } from "./kit";
 import { U, bolded } from "./Units";
 
@@ -132,7 +134,9 @@ type Props = {
   /** A talk among several: shown in full instead of the two cards. */
   lines?: NonNullable<Talk["cur"]>[];
   /** Everyone round the table, each at a desk of their own. */
-  seats?: { id: string; name: string; body: Body; speaking: boolean; note: string }[];
+  seats?: { id: StaffId; name: string; speaking: boolean; note: string }[];
+  /** The lender whose own desk this is. */
+  desk?: StaffId;
   /** Which of them is thinking. */
   thinker?: string;
 };
@@ -145,21 +149,46 @@ export default function TalkWindow(p: Props) {
   const mine = cur?.n ?? p.lines?.[p.lines.length - 1]?.n;
   useEffect(() => {
     // a new card is always brought into view
-    deck.current?.querySelector(".card.now")?.scrollIntoView({ block: "nearest" });
-  }, [mine, p.busy]);
+    const table = deck.current?.closest(".talk")?.querySelector(".table.speaking");
+    (table ?? deck.current?.querySelector(".card.now"))?.scrollIntoView({ block: "nearest" });
+  }, [mine, p.busy, p.thinker]);
+  // round the table: what was asked last stays with the log, the answers go to their tables
+  const asked = p.lines?.map((l) => l.who).lastIndexOf("you") ?? -1;
+  const round = p.seats ? p.lines?.slice(asked + 1) ?? [] : [];
+  const shown = p.seats ? p.lines?.slice(0, asked + 1) ?? [] : p.lines ?? [p.talk?.prev, cur];
+  const card = (line: NonNullable<Talk["cur"]>, now: boolean, by?: string) => (
+    <article key={line.n} className={cx("card", "line", now ? "now" : "before", line.who, by && `by-${by}`, line.paper && "paper")}>
+      <p className="line-who">{line.who === "you" ? tr("YOU", "你") : line.name?.[i] ?? p.name}{line.paper ? ` · ${tr("on paper", "紙條")}` : ""}</p>
+      <Words prose keepYears text={localize(line.text[i])} id={`line${line.n}-${i}`} picked={p.picked} onPick={p.onPick} />
+      {line.paper && line.who === "them" && (
+        <div className="row center"><Btn silent onClick={() => p.onKeep(line.text[i])}>{tr("KEEP SHEET", "收下紙張")}</Btn></div>
+      )}
+    </article>
+  );
   return (
-    <Window title={p.title} onClose={p.onClose} wide station className={cx("talk-window", p.seats && "team-window")}>
+    <Window title={p.title} onClose={p.onClose} wide station className={cx("talk-window", p.seats && "team-window", p.desk && "desk-window")}>
       <div className="talk scroll">
         {p.seats ? (
-          <ul className="seats">
-            {p.seats.map((s) => (
-              <li key={s.id} className={cx("seat", `by-${s.id}`, s.speaking && "speaking")}>
-                <Portrait body={s.body} label={s.name} />
-                <i className="seat-desk" aria-hidden />
-                <p className="seat-name">{s.name}</p>
-                <p className="seat-note">{s.note}</p>
-              </li>
-            ))}
+          <ul className="tables">
+            {p.seats.map((s) => {
+              const said = round.find((l) => l.name?.[i] === s.name);
+              return (
+                <li key={s.id} className={cx("table", `by-${s.id}`, s.speaking && "speaking")}>
+                  <div className="table-say scroll" role="log" aria-live="polite" aria-label={s.name}>
+                    {said ? card(said, true, s.id) : s.speaking ? (
+                      <p className="thinking" role="status">{tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>
+                    ) : (
+                      <p className="table-quiet">{p.busy ? tr("listening", "聽著") : tr("at the table", "在桌邊")}</p>
+                    )}
+                  </div>
+                  <div className="table-seat">
+                    <DeskArt id={s.id} label={s.name} talking={s.speaking} />
+                    <p className="seat-name">{s.name}</p>
+                    <p className="seat-note">{s.note}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         ) : (
         <div className="talk-who">
@@ -168,22 +197,15 @@ export default function TalkWindow(p: Props) {
             <p>{p.name}</p>
             <p className="role">{p.role}</p>
           </div>
+          {p.desk && <DeskArt id={p.desk} label={p.name} talking={p.busy} />}
           {p.ticket}
         </div>
         )}
         <div className="talk-main">
           <div className="deck" ref={deck} role="log" aria-live="polite">
             {p.seats && !p.lines?.length && <p className="center-text dim">{tr("Say something. All three will answer.", "說句話吧，三位都會回應。")}</p>}
-            {(p.lines ?? [p.talk?.prev, cur]).map((line, k) => line && (
-              <article key={line.n} className={cx("card", "line", k === (p.lines?.length ?? 2) - 1 ? "now" : "before", line.who, p.seats?.find((s) => s.name === line.name?.[i]) && `by-${p.seats.find((s) => s.name === line.name?.[i])!.id}`, line.paper && "paper")}>
-                <p className="line-who">{line.who === "you" ? tr("YOU", "你") : line.name?.[i] ?? p.name}{line.paper ? ` · ${tr("on paper", "紙條")}` : ""}</p>
-                <Words prose keepYears text={localize(line.text[i])} id={`line${line.n}-${i}`} picked={p.picked} onPick={p.onPick} />
-                {line.paper && line.who === "them" && (
-                  <div className="row center"><Btn silent onClick={() => p.onKeep(line.text[i])}>{tr("KEEP SHEET", "收下紙張")}</Btn></div>
-                )}
-              </article>
-            ))}
-            {p.busy && <p className="thinking" role="status">{p.thinker ?? p.name} {tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>}
+            {shown.map((line, k) => line && card(line, k === (p.seats ? shown.length : p.lines?.length ?? 2) - 1))}
+            {!p.seats && p.busy && <p className="thinking" role="status">{p.thinker ?? p.name} {tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>}
           </div>
           {p.closed && p.children}
           {!p.closed && (

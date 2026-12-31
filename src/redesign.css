@@ -1,0 +1,170 @@
+/* ============================================================
+   The 1980 lending house: walnut joinery, brass plates, index cards.
+   Loaded after index.css. Everything is still measured in --u.
+   ============================================================ */
+
+/* ---------- brass fittings, everywhere ---------- */
+.window { border-color: #c9a152; box-shadow: 0 0 0 var(--u) #1c100a, 0 0 0 calc(var(--u) * 3) #5a3018, 0 0 0 calc(var(--u) * 4) #1c100a; }
+.window.station-win { box-shadow: none; }
+.window-bar h2 { border: var(--u) solid #c9a152; background: #241a13; padding: 0 calc(var(--u) * 7); box-shadow: 0 var(--u) 0 #00000080; min-width: 0; }
+.negative .window-bar h2 { background: #f4ecda; }
+.station-win > .window-bar { border-bottom: calc(var(--u) * 2) solid #6b4428; box-shadow: 0 var(--u) 0 #c9a15266; }
+/* corner studs on every card of the house */
+.card:not(.line):not(.ring) {
+  background-image: linear-gradient(#c9a152, #c9a152), linear-gradient(#c9a152, #c9a152), linear-gradient(#c9a152, #c9a152), linear-gradient(#c9a152, #c9a152);
+  background-size: calc(var(--u) * 2) calc(var(--u) * 2);
+  background-position: var(--u) var(--u), calc(100% - var(--u)) var(--u), var(--u) calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u));
+  background-repeat: no-repeat;
+}
+
+/* the running line at the top: little brass plates */
+.hud-bar .turn { flex-wrap: wrap; column-gap: calc(var(--u) * 4); row-gap: var(--u); }
+.hud-bar .turn > span { border: var(--u) solid #6b4428; background: #241a13; padding: 0 calc(var(--u) * 3); white-space: nowrap; }
+.negative .hud-bar .turn > span { background: #f4ecda; }
+
+/* ---------- the map is the star: the catalogue is a small drawer that pops up ---------- */
+.scrim { background: transparent; }
+#sidebar.side {
+  top: auto; left: auto; right: calc(var(--u) * 5); bottom: calc(env(safe-area-inset-bottom) + var(--u) * 37);
+  width: min(100% - var(--u) * 10, calc(var(--u) * 198)); max-height: calc(100% - var(--u) * 42);
+  display: flex; flex-direction: column; overflow: hidden; background: #2e2016;
+  border: calc(var(--u) * 2) solid #5a3018; box-shadow: 0 0 0 var(--u) #c9a152, 0 0 0 calc(var(--u) * 2) #1c100a, calc(var(--u) * 3) calc(var(--u) * 5) 0 #00000066;
+  visibility: hidden; translate: 0 calc(var(--u) * 8); transition: none;
+}
+#sidebar.side.out { visibility: visible; translate: 0 0; transition: translate 120ms steps(4); }
+.negative #sidebar.side { background: #f4ecda; }
+.game:has(> .ring) #sidebar.side { bottom: calc(env(safe-area-inset-bottom) + var(--ring, 0px) + var(--u) * 41); max-height: calc(100% - var(--ring, 0px) - var(--u) * 46); }
+#sidebar .side-head { padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4); border-bottom: var(--u) solid #c9a152; }
+#sidebar .side-head h2 { color: var(--sun); min-width: 0; }
+.cab-tabs { flex: none; display: flex; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3) calc(var(--u) * 5) 0; border-bottom: var(--u) solid #c9a152; }
+.cab-tab { flex: 1 1 0; min-width: 0; min-height: calc(var(--u) * 18); border: var(--u) solid #6b4428; border-bottom: 0; background: #241a13; touch-action: manipulation; }
+.cab-tab.on { background: #e8c27a; border-color: #c9a152; color: #241a13; }
+.cab-tab b { font-weight: 400; margin-left: calc(var(--u) * 4); padding: 0 calc(var(--u) * 2); background: var(--hot); color: #f4ead5; }
+.negative .cab-tab { background: #e8dcc0; }
+.negative .cab-tab.on { background: #2a1c10; color: #f4ecda; }
+#sidebar .side-body { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: calc(var(--u) * 6) calc(var(--u) * 5) calc(var(--u) * 7); }
+.cab-page { grid-area: 1 / 1; display: flex; flex-direction: column; gap: calc(var(--u) * 6); min-width: 0; visibility: hidden; }
+.cab-page.on { visibility: inherit; }
+/* each place is a drawer front with a brass pull */
+#sidebar .stations { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(calc(var(--u) * 19), 1fr); gap: calc(var(--u) * 5) calc(var(--u) * 4); }
+#sidebar .stations .px-btn {
+  --bg: #4a2f1d; margin: var(--u); max-width: none; max-height: calc(var(--u) * 30);
+  background: linear-gradient(#c9a152, #c9a152) center calc(100% - var(--u)) / calc(var(--u) * 14) calc(var(--u) * 2) no-repeat, var(--bg);
+}
+#sidebar .stations .px-btn .px-face { padding-inline: calc(var(--u) * 2); gap: calc(var(--u) * 3); line-height: calc(var(--u) * 14); }
+.negative #sidebar .stations .px-btn { --bg: #e8dcc0; }
+#sidebar .stations .team-card { grid-column: 1 / -1; }
+#sidebar .card.queue { flex: none; padding: calc(var(--u) * 4); gap: calc(var(--u) * 2); }
+#sidebar .queue .callers { max-height: calc(var(--u) * 70); overflow-y: auto; overflow-x: hidden; padding-top: calc(var(--u) * 4); }
+#sidebar .queue .caller { flex-wrap: wrap; row-gap: 0; }
+#sidebar .queue .caller > :first-child { flex: 1 1 calc(var(--u) * 80); }
+#sidebar .queue .caller > :last-child { margin-left: auto; }
+#sidebar .memo .slot { min-height: calc(var(--u) * 17); }
+#sidebar .cab-menu { gap: calc(var(--u) * 3); }
+
+/* ---------- the morning card is pinned over the Lender itself ---------- */
+.game > .end:has(.title-card) { background: #1c100ab8; }
+.negative .game > .end:has(.title-card) { background: #f4ecdac7; }
+.game > .end:has(.title-card) .splash { background: var(--bg); border: var(--u) solid #c9a152; box-shadow: 0 0 0 calc(var(--u) * 3) #5a3018, 0 0 0 calc(var(--u) * 4) #1c100a; padding: calc(var(--u) * 10); box-sizing: border-box; }
+
+/* ---------- a lender's own table ---------- */
+.desk-art { flex: none; width: calc(var(--u) * 112); max-width: 100%; height: auto; aspect-ratio: 56 / 48; border: var(--u) solid #c9a152; box-shadow: 0 0 0 var(--u) #1c100a; box-sizing: border-box; }
+.talk-who .desk-art { display: none; }
+.desk .talk-who .desk-art { display: block; }
+.desk .desk-window .talk-who .portrait { display: none; }
+
+/* ---------- team talk: three tables, three people ---------- */
+.window.team-window .talk { flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto; }
+.tables { list-style: none; margin: 0; flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 6); padding: calc(var(--u) * 6); background: var(--drawer); }
+.table { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: calc(var(--u) * 6); min-width: 0; padding: calc(var(--u) * 3); border: var(--u) solid #6b4428; }
+.table.speaking { border-color: var(--sun); box-shadow: 0 0 0 var(--u) var(--sun); }
+.table-say { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.table-say > * { flex: none; }
+.table-say .card.line, .team-window .table-say .card.line { margin: 0 var(--u) calc(var(--u) * 4); }
+.table-quiet { opacity: 0.55; text-align: center; padding-block: calc(var(--u) * 10); }
+.table-say .thinking { padding-block: calc(var(--u) * 10); }
+.table-seat { flex: none; width: calc(var(--u) * 76); display: flex; flex-direction: column; align-items: center; gap: var(--u); text-align: center; }
+.table-seat .desk-art { width: calc(var(--u) * 58); }
+.table-seat .seat-name { margin: calc(var(--u) * 2) 0 0; }
+.table-seat .seat-note { margin: 0; }
+.window.team-window .talk > .talk-main { flex: none; overflow: visible; }
+
+.desk .window.wide.talk-window.team-window { width: min(100%, calc(var(--u) * 700)); height: min(100%, calc(var(--u) * 520)); }
+.desk .window.team-window .talk { flex-direction: column; overflow: hidden; }
+.desk .tables { flex: 3 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+.desk .table { flex-direction: column; align-items: stretch; justify-content: flex-end; min-height: 0; gap: calc(var(--u) * 2); }
+.desk .table-say { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.desk .table-say > :first-child { margin-top: auto; }
+.desk .table-seat { width: auto; }
+.desk .table-seat .desk-art { width: auto; height: clamp(calc(var(--u) * 50), 20dvh, calc(var(--u) * 96)); }
+.desk .window.team-window .talk > .talk-main { flex: 2 1 0; min-height: calc(var(--u) * 112); overflow: hidden; padding-block: calc(var(--u) * 5); }
+.desk .team-window .talk-main > .deck { overflow-y: auto; overflow-x: hidden; }
+/* "short" is counted in game pixels (em follows --u), so 4K and 720p agree */
+.desk .team-window .window-body, .desk .library-window .window-body, .desk .desk-window .window-body { container-type: size; }
+@container (max-height: 33em) {
+  .desk .team-window .table-seat { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art name" "art note"; column-gap: calc(var(--u) * 5); text-align: left; }
+  .desk .team-window .table-seat .desk-art { grid-area: art; height: calc(var(--u) * 36); }
+  .desk .team-window .table-seat .seat-name { grid-area: name; align-self: end; margin: 0; }
+  .desk .team-window .table-seat .seat-note { grid-area: note; align-self: start; justify-self: start; }
+  .desk .window.team-window .talk > .talk-main { flex-basis: 0; flex-grow: 1.4; min-height: calc(var(--u) * 134); padding-block: var(--u); }
+}
+
+/* ---------- desktop: the room to hand is used for bigger pictures and fuller notes ---------- */
+.tome-use { display: none; }
+.desk .station-win .library .tome-use { display: block; opacity: 0.8; text-wrap: balance; padding-inline: calc(var(--u) * 4); }
+.desk .window.wide.station-win.library-window { height: min(100%, calc(var(--u) * 480)); }
+
+.desk .window.wide.station-win.talk-window:not(.team-window) { width: min(100%, calc(var(--u) * 700)); height: min(100%, calc(var(--u) * 500)); }
+.desk .talk-window:not(.team-window) .talk-who { flex: 0 0 calc(var(--u) * 164); overflow-y: auto; min-height: 0; }
+.desk .talk-window:not(.team-window) .talk-main { flex: 1 1 0; }
+.desk .talk-window:not(.desk-window):not(.team-window) .portrait { width: calc(var(--u) * 96); height: calc(var(--u) * 96); }
+@container (max-height: 31em) {
+  .desk .talk-who .desk-art { width: calc(var(--u) * 84); }
+}
+
+.desk .window.wide.station-win.chess-window { height: min(100%, calc(var(--u) * 480)); }
+.desk .chess { width: min(100%, calc(var(--u) * 320), calc(var(--vh, 100dvh) - var(--u) * 64)); }
+.desk .chess .sq .art { zoom: 2; max-width: none; }
+
+.desk .window.wide.station-win.abacus-window { width: min(100%, calc(var(--u) * 660)); height: min(100%, calc(var(--u) * 460)); }
+.desk .abacus { --bead: clamp(calc(var(--u) * 7), calc((var(--vh, 100dvh) - var(--u) * 200) / 19), calc(var(--u) * 12)); width: min(100%, calc(var(--u) * 620)); }
+
+/* the sheet grows in whole steps of its 48 cells, so its pixels stay square */
+.desk .station > .drawing-now .draw-canvas { width: clamp(calc(var(--u) * 192), round(down, calc(var(--vh, 100dvh) - var(--u) * 130), calc(var(--u) * 48)), calc(var(--u) * 288)); }
+
+.desk .window.wide.station-win.type-window .key { min-width: calc(var(--u) * 17); min-height: calc(var(--u) * 19); }
+
+.desk .pigeon-window .encounter canvas { width: calc(var(--u) * 320) !important; max-width: 100%; height: auto !important; }
+.fares { display: flex; flex-direction: column; gap: calc(var(--u) * 3); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { #sidebar.side.out { transition: none; } }
+
+/* each name and mood sits squarely under its own table */
+.desk .team-window .table-seat .seat-note { align-self: center; }
+
+/* the Mind slots beside the team talk: two rows, so nothing is cut off */
+.desk .team-window .talk-main { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 180); }
+.desk .team-window .recall .slots { --cols: 4; }
+.desk .team-window .talk-main > .recall { justify-content: flex-start; }
+
+/* short desktops: the map, ledger and Mind column close up so nothing needs a scroll */
+@media (orientation: landscape) {
+  .desk .map-window .station { padding-block: calc(var(--u) * 3); row-gap: calc(var(--u) * 3); }
+  .desk .map-window .place-btn { min-height: calc(var(--u) * 15); margin-block: var(--u); }
+  .desk .map-window .card { padding-block: calc(var(--u) * 2); gap: var(--u); }
+  .desk .ledger-window .station { padding-block: calc(var(--u) * 2); }
+}
+.desk .team-window .recall { gap: calc(var(--u) * 3); }
+.desk .team-window .recall .slot { min-height: calc(var(--u) * 17); }
+
+/* shelves grow to hold the longest note; short screens keep just the titles */
+.desk .station-win .library { grid-auto-rows: minmax(clamp(calc(var(--u) * 66), calc((var(--vh, 100dvh) - var(--u) * 124) / 2), calc(var(--u) * 130)), max-content); }
+@container (max-height: 34em) { .desk .station-win .library .tome-use { display: none; } }
+@media (orientation: landscape) {
+  .desk .map-window .station { padding-block: var(--u); row-gap: var(--u); }
+  .desk .map-window .place-btn { min-height: calc(var(--u) * 14); }
+}
+
+/* the street door: the title menu hangs on a walnut board with a brass edge */
+.title-actions .menu { background: #2e2016e6; border: var(--u) solid #c9a152; box-shadow: 0 0 0 calc(var(--u) * 3) #5a3018, 0 0 0 calc(var(--u) * 4) #1c100a; padding: calc(var(--u) * 7); margin-inline: calc(var(--u) * 5); }
+.negative .title-actions .menu { background: #f4ecdae6; }
