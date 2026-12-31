@@ -14,12 +14,15 @@ itself (one game minute a second) and customers keep coming; rent and wages are
 paid at closing.
 
 - **Roam** with the arrow keys or WASD, or tap. Walk into a thing to use it.
-- **Mr. Jimmy**, **Ms. Lang** and **Brother Khalid** have their own desks, moods and opinions. They
+- **Mr. Jimmy**, **Ms. Lang** and **Brother Khalid** each have their own desk, moods and opinions. They
   read, serve, send pigeons, telephone you, and sometimes do odd things. A book
   in their hands cannot be opened.
 - **The POSTman**, upstairs, hears legal matters and emergencies only. Jokes get
   you thrown out.
-- **The map fills the screen.** Everything else is in a sidebar that hides (B).
+- **The map fills the screen.** Everything else is filed in the card catalogue
+  (B), which pulls out over it; wide desks also pin the queue beside the map.
+- **Team Talk** offline: each of the three answers from `src/game/banter.ts`;
+  with a proxy, their prompts take the shop's vocabulary from `src/game/world.ts`.
 - **Conversations** are two cards: the one before, and the one now laid on it.
 - **Easy**: lenders, Query Pigeons and model-written walk-ins help.
 - **Quirky**: a proctored shift. No AI help, no pigeons, no help from lenders, no

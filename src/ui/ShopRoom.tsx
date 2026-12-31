@@ -8,7 +8,7 @@ import { sfx } from "../game/audio";
 import { BENCH, DOOR, H, PLACE, POSTMAN_AT, QUEUE, W, hitStation, route, walkable, type Pt, type Station } from "../game/room";
 import type { Task } from "../game/people";
 import { GREY, JIMMY, KHALID, LANG, PLAYER, POSTMAN, bodyFrom, person, type Body, type G, type Pose } from "../pixel/folk";
-import { PROPS, heldBook, lights, px, room } from "../pixel/room";
+import { PROPS, heldBook, lights, px, room, surround } from "../pixel/room";
 
 const LENDERS = ["jimmy", "lang", "khalid"] as const;
 type Lender = (typeof LENDERS)[number];
@@ -42,7 +42,7 @@ const walker = (x: number, y: number): Walker => ({ x, y, dir: "down", path: [],
 const SPOTS: Record<Lender, Record<Exclude<Task, "stroll">, [number, number, Dir]>> = {
   jimmy: { desk: [30, 199, "down"], phone: [30, 199, "down"], read: [44, 140, "down"], map: [212, 134, "up"], pigeon: [272, 134, "up"], counter: [152, 218, "down"], tidy: [72, 132, "up"], odd: [120, 132, "up"] },
   lang: { desk: [330, 199, "down"], phone: [330, 199, "down"], read: [168, 140, "down"], map: [242, 134, "up"], pigeon: [292, 134, "up"], counter: [204, 218, "down"], tidy: [150, 132, "up"], odd: [14, 232, "left"] },
-  khalid: { desk: [94, 210, "down"], phone: [94, 210, "down"], read: [104, 140, "down"], map: [198, 134, "up"], pigeon: [258, 134, "up"], counter: [128, 218, "down"], tidy: [34, 132, "up"], odd: [94, 210, "down"] },
+  khalid: { desk: [85, 212, "down"], phone: [85, 212, "down"], read: [104, 140, "down"], map: [198, 134, "up"], pigeon: [258, 134, "up"], counter: [128, 218, "down"], tidy: [34, 132, "up"], odd: [85, 212, "down"] },
 };
 const COVERS: Record<string, string> = { add: "#6e2a26", sub: "#254b3c", mul: "#22385a", div: "#8a6a3c", units: "#4b3553", bases: "#31535c", formats: "#933f2a", wiki: "#5a3820" };
 
@@ -79,10 +79,13 @@ type Props = { state: RoomState; speed: number; frozen: boolean; goTo: { station
 export default function ShopRoom(props: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  // the rest of the building, behind the floor you can walk on
+  const around = useRef<HTMLCanvasElement>(null);
+  const margin = useRef({ x: 0, y: 0, key: "" });
   const live = useRef(props);
   live.current = props;
   const me = useRef<Walker & { then: Station | null }>({ ...walker(180, 196), then: null });
-  const staff = useRef({ jimmy: walker(30, 199), lang: walker(330, 199), khalid: walker(94, 210) });
+  const staff = useRef({ jimmy: walker(30, 199), lang: walker(330, 199), khalid: walker(85, 212) });
   const browsers = useRef(BROWSE.map((spots, i) => ({ w: walker(spots[i % 4].x, spots[i % 4].y), at: i, rest: 1500 * i })));
   const folk = useRef(new Map<number, Walker>());
   const leaving = useRef<{ w: Walker; body: Body; look?: Look }[]>([]);
@@ -254,7 +257,23 @@ export default function ShopRoom(props: Props) {
       const vw = c.parentElement!.clientWidth, vh = c.parentElement!.clientHeight;
       const cw = c.clientWidth, ch = c.clientHeight;
       const along = (view: number, size: number, at: number) => Math.round(size <= view ? (view - size) / 2 : Math.max(view - size, Math.min(0, view / 2 - at * size)));
-      c.style.transform = `translate(${along(vw, cw, m.x / W)}px, ${along(vh, ch, (m.y - 20) / H)}px)`;
+      const tx = along(vw, cw, m.x / W), ty = along(vh, ch, (m.y - 20) / H);
+      c.style.transform = `translate(${tx}px, ${ty}px)`;
+      const a = around.current;
+      if (a && cw) {
+        const k = cw / W;
+        const mx = Math.ceil(Math.max(0, (vw - cw) / 2) / k) + 1, my = Math.ceil(Math.max(0, (vh - ch) / 2) / k) + 1;
+        const key = `${mx}:${my}:${cw}`;
+        if (margin.current.key !== key) {
+          margin.current = { x: mx, y: my, key };
+          a.width = W + mx * 2;
+          a.height = H + my * 2;
+          a.style.width = `${a.width * k}px`;
+          a.style.height = `${a.height * k}px`;
+          surround(a.getContext("2d")!, mx, my);
+        }
+        a.style.transform = `translate(${tx - margin.current.x * k}px, ${ty - margin.current.y * k}px)`;
+      }
 
       room(g, r.night, now, r.pigeons);
       const items: { y: number; run: () => void }[] = PROPS.map((o) => ({ y: o.y, run: () => o.draw(g, now) }));
@@ -293,8 +312,6 @@ export default function ShopRoom(props: Props) {
         px(g, cat.left ? x + 5 : x - 6, cat.y - 9 - step, 1, 5, "#3b2c22");
         px(g, x - 4 + step, cat.y - 1, 1, 2, "#2a1f18"); px(g, x + 3 - step, cat.y - 1, 1, 2, "#2a1f18");
       } });
-      // Brother Khalid's study pile
-      items.push({ y: 212, run: () => { ["#6e2a26", "#254b3c", "#22385a", "#8a6a3c"].forEach((c2, n) => px(g, 106 + (n % 2), 208 - n * 3, 10, 3, c2)); } });
       leaving.current.forEach((l) => items.push({ y: l.w.y, run: () => draw(g, l.w, l.body, now, l.look) }));
       if (reader.current) {
         const w = reader.current;
@@ -342,8 +359,8 @@ export default function ShopRoom(props: Props) {
       const c = canvas.current!;
       const dpr = window.devicePixelRatio || 1;
       const most = Math.min((el.clientWidth * dpr) / W, (el.clientHeight * dpr) / H);
-      // on a small screen a whole step would waste much of the floor
-      let k = (most >= 1 ? (most - Math.floor(most) > 0.6 && most < 2 ? most : Math.floor(most)) : most) / dpr;
+      // the shop is the whole window: a whole step only while it wastes little
+      let k = (most >= 1 && Math.floor(most) >= most * 0.92 ? Math.floor(most) : most) / dpr;
       // a tall or very wide window would leave the map small: fill it, and let the camera follow
       if (H * k < el.clientHeight * 0.8) k = Math.max(k, Math.min(el.clientHeight / H, el.clientWidth / 150));
       c.style.width = `${Math.floor(W * k)}px`;
@@ -357,6 +374,7 @@ export default function ShopRoom(props: Props) {
 
   return (
     <div className="mapview shop-floor" ref={box}>
+      <canvas ref={around} className="pixelated surround" aria-hidden />
       <canvas
         ref={canvas}
         width={W}

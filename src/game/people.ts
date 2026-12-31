@@ -2,12 +2,12 @@
 // temperaments of those who come asking. Each has moods of their own, may say
 // no, and gets on with things without being told.
 import type { Pair } from "./i18n";
-import { bookName } from "./i18n";
 import type { Customer, Shop } from "./shop";
 import { judge } from "./judge";
 import type { Intent, PostReply } from "./minds";
 import { askedBefore, markAsked } from "./memory";
 import { any, int } from "./questions";
+import { banter, khalidAsked } from "./banter";
 
 export type StaffId = "jimmy" | "lang" | "khalid";
 export type BookId = "add" | "sub" | "mul" | "div" | "units" | "bases" | "formats" | "wiki";
@@ -80,10 +80,12 @@ const DROPBOOK = /put (it|the book|that) (down|back)|leave the book|stop reading
 const SORRY = /sorry|apologi[sz]e|my fault|forgive|對不起|抱歉|不好意思|原諒/;
 const THANKS = /thank|good (job|work)|well done|nice|great|謝|做得好|厲害|棒/;
 const INSULT = /stupid|idiot|useless|lazy|fire you|shut up|hate|dumb|笨|蠢|沒用|懶|閉嘴|開除|討厭/;
-const HOW = /how are you|you ok|alright\?|你好嗎|還好嗎|怎麼樣/;
 const DOING = /what (are|were) you (doing|up to)|where (are|were) you|busy|你在(做|幹)|忙嗎/;
-const ODD = /grey|gray|coat|strange|weird|mystery|blank page|receipt|secret|what did you (do|write)|灰|大衣|奇怪|秘密|空白|收據/;
 const GREET = /^(hi|hello|hey|good (morning|day|afternoon|evening)|你好|您好|早安|嗨|哈囉)/;
+/** A question about something is talk, not an order: "who is at the counter?" moves nobody. */
+const ASKING = /^(?!how about|why not|why don't)(who|what|which|where|how|why|when|is|are|did|tell me about|do you (know|like|think))\b|^(誰|什麼|哪|怎麼|為什麼|為何|幾)|是什麼|是誰|什麼是|有誰|怎麼樣|在哪/;
+/** The words the order buttons put in your mouth. */
+const BUTTONED = /^(help me with this|take the counter|send a pigeon|put the book down|幫我查這題|你去看櫃台|放鴿子查詢|把書放下)$|^(help|please|幫|請你)/;
 
 export const TASK_SAYS: Record<Task, Pair> = {
   desk: ["at my desk", "坐在自己桌前"], read: ["reading", "看書"], map: ["studying the map", "研究地圖"], pigeon: ["seeing to the pigeons", "照料鴿子"],
@@ -96,7 +98,6 @@ const shelfFor = (c: Customer): BookId | "map" | null => {
   if (shelf && BOOK_IDS.includes(shelf)) return shelf as BookId;
   return c.q.accept.length ? "wiki" : null;
 };
-const bookPair = (b: BookId): Pair => (b === "wiki" ? ["Wiki", "百科"] : [bookName("en", b as "add"), bookName("zh", b as "add")]);
 
 /** Sends them to the shelf for a customer's question. Says why not, if they won't. */
 function research(s: Shop, id: StaffId, c: Customer, forWhom: "you" | "self" | "till"): Pair | true {
@@ -122,7 +123,10 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
   const t = raw.toLowerCase().normalize("NFKC").trim();
   const reply = (line: Pair) => push(s, id, "them", line, id === "lang" && paper);
   const jim = id === "jimmy";
-  const is = (intent: Intent, re: RegExp) => (brain ? brain.intent === intent : has(re, t));
+  // answering Brother Khalid's question is teaching him, not ordering him
+  const answering = !brain && id === "khalid" && khalidAsked(s) && !has(BUTTONED, t);
+  const talking = answering || has(ASKING, t);
+  const is = (intent: Intent, re: RegExp) => (brain ? brain.intent === intent : !talking && has(re, t));
   /** Agreement is spoken in their own words; the rules' refusals stand. */
   const agree = (line: Pair) => reply(brain?.line ?? line);
   if (brain) {
@@ -147,10 +151,7 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
     set(w, "desk", 10);
     return agree(jim ? ["All yours, boss.", "給你，老闆。"] : ["Very well. Mind my place.", "好吧。別弄亂我的書籤。"]);
   }
-  if (!brain && has(DOING, t)) {
-    const b = w.book && bookPair(w.book);
-    return reply([`I'm ${TASK_SAYS[w.task][0]}${b ? ` the ${b[0]} book` : ""}.`, `我正在${TASK_SAYS[w.task][1]}${b ? `（${b[1]}）` : ""}。`]);
-  }
+  if (!brain && has(DOING, t)) return reply(banter(s, id, raw));
   if (is("pigeon", PIGEON)) {
     if (s.mode === "quirky") return reply(["No pigeons in a proctored shift.", "監考班次不准放鴿子。"]);
     if (busy(w)) return reply(["One thing at a time.", "一件一件來。"]);
@@ -158,7 +159,7 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
     set(w, "pigeon", int(14, 20), null, { customer: counter.id, for: "you" });
     return agree(jim ? ["I'll send Buttercup. She's the clever one.", "我放「奶油」去。牠最聰明。"] : ["I shall send a query. You will have the reply in writing.", "我去寄查詢。回覆會寫在紙上給你。"]);
   }
-  if (brain ? brain.intent === "serve" : has(SERVE, t) && !has(HELPME, t)) {
+  if (brain ? brain.intent === "serve" : !talking && has(SERVE, t) && !has(HELPME, t)) {
     if (s.mode === "quirky") return reply(["Not on a proctored shift.", "監考班次不行。"]);
     if (!counter) return reply(["There is nobody to serve.", "沒有客人要招呼。"]);
     if (busy(w)) return reply(["I am already on something.", "我手上有事。"]);
@@ -177,22 +178,8 @@ export function talkStaff(s: Shop, id: StaffId, raw: string, paper: boolean, cou
     const why = research(s, id, counter, "you");
     return why === true ? agree(jim ? ["On it! Give me a tick.", "馬上！等我一下。"] : ["Very well. I shall write it down for you.", "好。我寫給你。"]) : reply(why);
   }
-  if (id === "khalid") return reply(any<Pair>([["I am listening. Teach me.", "我在聽。請教我。"], ["I will remember that, insha'Allah.", "我會記住的。"], ["Forgive me, I am still learning. Could you say it another way?", "抱歉，我還在學。可以換個說法嗎？"]]));
-  if (has(ODD, t)) return reply(jim
-    ? any<Pair>([["Grey coat? He tipped me a coin with tomorrow's date on it.", "灰大衣？他打賞我一枚刻著明天日期的硬幣。"], ["Don't ask me about the blank page. I didn't write on it. I think.", "別問我那張空白頁。不是我寫的。大概。"]])
-    : any<Pair>([["Some questions look back at you. I would leave that one alone.", "有些問題會回望你。那一個就別碰了。"], ["If I knew, I would not tell you here.", "就算我知道，也不會在這裡告訴你。"]]));
-  if (has(THANKS, t)) {
-    w.mood = clamp(w.mood + 1);
-    return reply(jim ? ["Ha! Put it in my wages.", "哈！加到工錢裡就好。"] : ["You are welcome.", "不客氣。"]);
-  }
-  if (has(HOW, t)) return reply(w.mood > 0 ? (jim ? ["Grand! Till's ringing, kettle's on.", "好得很！錢櫃在響，水在燒。"] : ["Adequately well. Thank you for asking.", "尚可。多謝關心。"]) : w.mood < 0 ? ["I have been better.", "不怎麼好。"] : ["Well enough.", "還可以。"]);
-
-  const canned: Pair = has(GREET, t)
-    ? (jim ? ["Hiya! Need a hand, or just saying hello?", "嗨！要幫手，還是打個招呼而已？"] : ["Good day. Was there something?", "你好。有事嗎？"])
-    : jim
-      ? any<Pair>([["Say that again slower? I can look things up, mind the counter, or send a pigeon.", "慢點再說一次？我會查書、看櫃台、放鴿子。"], ["Could be, boss. Could be.", "也許吧，老闆。也許。"], ["I'd agree with you, but I wasn't listening.", "我很想同意，可是剛才沒在聽。"]])
-      : any<Pair>([["Be precise. I can research, serve, or dispatch a pigeon.", "請說清楚。我可以查資料、招呼客人或寄鴿子。"], ["I see. I do not necessarily agree.", "嗯。我未必同意。"], ["Is that an instruction or an opinion?", "這是指示，還是意見？"]]);
-  return reply(canned);
+  if (id !== "khalid" && has(THANKS, t)) w.mood = clamp(w.mood + 1);
+  return reply(banter(s, id, raw, [], answering));
 }
 
 // ---------------------------------------------------------------- the POSTman

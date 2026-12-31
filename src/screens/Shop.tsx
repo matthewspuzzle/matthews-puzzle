@@ -17,7 +17,9 @@ import * as people from "../game/people";
 import { GREY, JIMMY, KHALID, LANG, POSTMAN, bodyFrom } from "../pixel/folk";
 import { hasAI } from "../game/ai";
 import { customerThinks, khalidWonders, postmanThinks, staffThinks } from "../game/minds";
-import { markAsked } from "../game/memory";
+import { logLine, markAsked, note } from "../game/memory";
+import { banter, khalidAsked, meantFor, topicOf, type Said } from "../game/banter";
+import { scene, theBook } from "../game/world";
 import { judge } from "../game/judge";
 import { FARE, ask, fetchAnswer, type Flight } from "../game/pigeon";
 import type { Chess } from "../game/chess";
@@ -54,13 +56,14 @@ const bookArt = (op: BookId) => {
   const [mark, left, top] = op === "wiki" ? [GLOBE, 3, 1] : [DROP_MARKS[op], 5, 2];
   return BOOK_BODY.map((r, y) => [...r].map((c, x) => (mark[y - top]?.[x - left] === "X" ? "." : c)).join(""));
 };
+const CATALOGUE_ART = ["XXXXXXXXXX", "X...XX...X", "X.XXXXXX.X", "XXXXXXXXXX", "X...XX...X", "X.XXXXXX.X", "XXXXXXXXXX", "X...XX...X", "X.XXXXXX.X", "XXXXXXXXXX"];
 const PAPER_ART = [".XXXXXXXX...", ".X......XX..", ".X......XXX.", ".X.XXXX...X.", ".X........X.", ".X.XXXXXX.X.", ".X........X.", ".X.XXXXX..X.", ".X........X.", ".X.XXX....X.", ".X........X.", ".XXXXXXXXXX."];
 const REMEMBER_ART = ["..XXXX..", ".X.XX.X.", "XXX..XXX", "X.XXXX.X", "XXX..XXX", ".X.XX.X.", "..XXXX..", "...XX..."];
 const SHELF_NAMES: Record<string, Pair> = { map: ["city map", "城市地圖"], chess: ["chess board", "棋盤"], drawer: ["drawing desk", "繪圖桌"] };
 const slotOf = (mode: shop.Mode) => (mode === "easy" ? 10 : mode === "quirky" ? 11 : 12);
 const BODIES = { jimmy: JIMMY, lang: LANG, khalid: KHALID, postman: POSTMAN };
 const TEAM: people.StaffId[] = ["lang", "khalid", "jimmy"];
-const SIDE_KEY = "kl-side";
+const MOODS: Pair[] = [["furious", "大怒"], ["cross", "生氣"], ["put out", "不悅"], ["steady", "平靜"], ["content", "滿意"], ["cheerful", "開心"], ["delighted", "樂壞了"]];
 
 type Props = {
   mode: shop.Mode;
@@ -70,7 +73,7 @@ type Props = {
   onMenu: () => void;
   onRestart: () => void;
   onSetup: () => void;
-  layout: { wide: boolean; labels: boolean; titled: boolean; tight: boolean };
+  layout: { wide: boolean; labels: boolean; titled: boolean; tight: boolean; desk: boolean };
 };
 
 export default function ShopScreen(props: Props) {
@@ -145,6 +148,7 @@ export default function ShopScreen(props: Props) {
   // ---------------------------------------------------------- views
   const open = (view: View) => {
     s.view = view;
+    if (view) setSide(false);
     s.outcome = null;
     s.picks = [];
     redraw();
@@ -437,7 +441,8 @@ export default function ShopScreen(props: Props) {
     return [
       mode === "mingle" ? "A free day: the shop is closed to customers; the team may chat, plan, study and give each other feedback." : mode === "quirky" ? "A proctored exam shift: lenders may talk but must not give answers or help." : "A working day in the shop.",
       `Day ${s.day}, ${shop.clock(s.minutes)}. Till N$ ${s.money}. Reputation ${s.rep}/100.`,
-      `Your mood: ${w.mood} (-3 furious to 3 delighted). You are ${people.TASK_SAYS[w.task][0]}${w.book ? `, holding the ${w.book} book` : ""}.`,
+      `Your mood: ${w.mood} (-3 furious to 3 delighted). You are ${people.TASK_SAYS[w.task][0]}${w.book ? `, holding ${theBook(w.book)[0]}` : ""}.`,
+      scene(world, id),
       mode === "quirky" ? "Never state any fact, number or unit that could help answer a customer's question, even if asked." : asked ? `The customer waiting on a question (${asked.name[0]}) asked: "${asked.q.text[0]}". Do not answer it yourself in this reply.` : "No customer is waiting.",
       s.emergency ? `There is an emergency: ${s.emergency.kind}.` : "",
     ].join(" ");
@@ -465,6 +470,8 @@ export default function ShopScreen(props: Props) {
       sfx.say();
     });
   };
+  /** Whoever is speaking in a team talk just now. */
+  const speaking = useRef<people.StaffId | null>(null);
   /** A free day: all three hear you, and each answers in turn, having heard the others. */
   const tellTeam = (text: string) => {
     if (thinking.current.has("team")) return;
@@ -472,19 +479,42 @@ export default function ShopScreen(props: Props) {
     add("you", [text, text]);
     sfx.say();
     const heard: string[] = [];
+    const prior: Said[] = [];
+    const words = unmark(text);
+    const answering = khalidAsked(world);
+    // anyone called by name speaks first
+    const called: [people.StaffId, RegExp][] = [["jimmy", /jimmy|吉米/i], ["lang", /\blang\b|郎/i], ["khalid", /khalid|哈立德/i]];
+    const first = called.filter(([, re]) => re.test(words)).map(([id]) => id);
+    const order = [...first, ...TEAM.filter((id) => !first.includes(id))];
+    const topic = topicOf(meantFor(words));
+    const rest = () => new Promise<void>((done) => later(done, think()));
     think1("team", async (signal) => {
-      for (const id of TEAM) {
-        const r = hasAI() ? await staffThinks(id, unmark(text), `${situationOf(id, null)} This is a team talk with all of you present. ${heard.length ? `Already said just now: ${heard.join(" / ")}. Add something of your own; do not repeat them.` : ""}`, signal) : null;
+      for (const id of order) {
+        speaking.current = id;
+        redraw();
+        let r = hasAI() ? await staffThinks(id, words, `${situationOf(id, null)} This is a team talk with all of you present. ${heard.length ? `Already said just now: ${heard.join(" / ")}. Add something of your own; answer each other if you like; do not repeat them.` : ""}`, signal) : null;
         if (signal.aborted) return;
-        if (r) {
-          s.staff[id].mood = Math.max(-3, Math.min(3, s.staff[id].mood + r.mood));
-          heard.push(`${people.NAMES[id][0]}: ${r.reply[0]}`);
-          add("them", r.reply, people.NAMES[id]);
-          sfx.say();
-          redraw();
+        // out of reach, or no model at all: they still answer for themselves
+        if (!r) {
+          await rest();
+          if (signal.aborted) return;
+          const reply = banter(world, id, words, prior, answering && id === "khalid");
+          const topic = topicOf(meantFor(words, id));
+          const mood = topic === "sorry" ? 2 : topic === "insult" ? -2 : topic === "thanks" && id !== "khalid" ? 1 : 0;
+          logLine(id, "Player", words);
+          logLine(id, "You", reply[0]);
+          r = { reply, mood, intent: "chat" };
         }
+        s.staff[id].mood = Math.max(-3, Math.min(3, s.staff[id].mood + r.mood));
+        prior.push({ id, topic });
+        heard.push(`${people.NAMES[id][0]}: ${r.reply[0]}`);
+        add("them", r.reply, people.NAMES[id]);
+        sfx.say();
+        redraw();
       }
-      if (!heard.length) add("them", ["(Everyone nods. The line to their thoughts is down just now.)", "（大家點點頭。此刻聽不清他們在想什麼。）"], ["The team", "全體"]);
+      speaking.current = null;
+      // what was planned on a free day is kept, model or no model
+      if (topic === "plan" && !hasAI()) order.forEach((id) => note(id, `Team plan from the boss: ${words.slice(0, 110)}`));
     }, () => {});
   };
   const khalidAsks = () => {
@@ -597,7 +627,7 @@ export default function ShopScreen(props: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const close = useRef(closeView);
-  close.current = closeView;
+  close.current = () => (s.view ? closeView() : setSide(false));
 
   // the proctor: a Quirky shift notices when you look elsewhere, and takes no pasted answers
   useEffect(() => {
@@ -633,16 +663,28 @@ export default function ShopScreen(props: Props) {
     };
   }, []);
 
-  // ---------------------------------------------------------- the sidebar
-  const narrow = !props.layout.wide;
-  const [side, setSide] = useState(() => {
-    try { const v = localStorage.getItem(SIDE_KEY); if (v && props.layout.wide) return v === "1"; } catch { /* storage unavailable */ }
-    return props.layout.wide;
-  });
+  // ---------------------------------------------------------- the card catalogue
+  // Everything that is not the shop floor is filed in a drawer that pulls out over it.
+  const [side, setSide] = useState(false);
+  const sideRef = useRef(side);
+  sideRef.current = side;
   const showSide = (on: boolean) => {
+    if (on !== sideRef.current) (on ? sfx.paper : sfx.down)();
     setSide(on);
-    try { if (!narrow) localStorage.setItem(SIDE_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
   };
+  // desks with room to spare pin the queue beside the map
+  const [wing, setWing] = useState(0);
+  const stage = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const measure = () => {
+      const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--u")) || 2;
+      setWing(Math.floor((el.clientWidth - Math.min(el.clientWidth, (el.clientHeight * 4) / 3)) / 2 / u));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
 
   // ---------------------------------------------------------- shared pieces
   const waiting = shop.present(world);
@@ -708,7 +750,7 @@ export default function ShopScreen(props: Props) {
     overlay = <Book key={op} op={op} lang={lang} state={s.pages[op]} picked={picked} onPick={pick} onClose={closeView} onDrop={() => open({ kind: "library" })} onTurnTo={() => turnTo(op)}>{recall}</Book>;
   } else if (view?.kind === "library")
     overlay = (
-      <Window title={tr("THE LIBRARY", "藏書架")} onClose={closeView} station>
+      <Window title={tr("THE LIBRARY", "藏書架")} onClose={closeView} station className="library-window">
         <div className="scroll grow">
           <div className="station">
             <p className="center-text">{tr("A book in a lender's hands cannot be opened.", "知識行員手上的書，你打不開。")}</p>
@@ -742,7 +784,12 @@ export default function ShopScreen(props: Props) {
     overlay = (
       <TalkWindow key="team" lang={lang} title={tr("MINGLE", "閒聚")} name={tr("The team", "全體")} body={null}
         role={tr("Ms. Lang, Khalid and Mr. Jimmy", "郎女士、哈立德和吉米先生")}
-        talk={{ prev: null, cur: null }} lines={s.team} busy={thinking.current.has("team")} picked={picked} marked={localize(markedText())} sheets={[]}
+        talk={{ prev: null, cur: null }} lines={s.team} busy={thinking.current.has("team")} picked={picked}
+        thinker={speaking.current ? people.NAMES[speaking.current][i] : undefined}
+        seats={TEAM.map((id) => {
+          const w = s.staff[id];
+          return { id, name: people.NAMES[id][i], body: BODIES[id], speaking: thinking.current.has("team") && speaking.current === id, note: `${MOODS[w.mood + 3][i]} · ${people.TASK_SAYS[w.task][i]}` };
+        })} marked={localize(markedText())} sheets={[]}
         onPick={pick} onSend={tellTeam} onKeep={keep} onClose={closeView} onSheet={() => {}}>
         {recall}
       </TalkWindow>
@@ -751,11 +798,10 @@ export default function ShopScreen(props: Props) {
     const id = view.kind;
     const w = id === "postman" ? null : s.staff[id];
     const tell = (text: string, paper = false) => (id === "postman" ? tellPostman(text, paper) : tellStaff(id, text, paper));
-    const moods: Pair[] = [["furious", "大怒"], ["cross", "生氣"], ["put out", "不悅"], ["steady", "平靜"], ["content", "滿意"], ["cheerful", "開心"], ["delighted", "樂壞了"]];
     const gone = id === "postman" && s.minutes < s.barred && !s.emergency;
     overlay = (
       <TalkWindow key={id} lang={lang} title={id === "postman" ? tr("UPSTAIRS", "二樓") : tr("A LENDER'S DESK", "知識行員的桌前")} name={people.NAMES[id][i]} body={BODIES[id]} busy={thinking.current.has(id)}
-        role={<>{people.ROLES[id][i]}{w && <><br />{moods[w.mood + 3][i]} · {people.TASK_SAYS[w.task][i]}{w.book ? ` · ${w.book === "wiki" ? t("wiki") : bookName(lang, w.book)}` : ""}</>}</>}
+        role={<>{people.ROLES[id][i]}{w && <><br />{MOODS[w.mood + 3][i]} · {people.TASK_SAYS[w.task][i]}{w.book ? ` · ${w.book === "wiki" ? t("wiki") : bookName(lang, w.book)}` : ""}</>}</>}
         talk={people.talkOf(world, id)} picked={picked} marked={localize(markedText())} sheets={w ? s.sheets : s.sheets.filter((x) => x.text)} closed={gone}
         onPick={pick} onSend={(text) => tell(text)} onKeep={keep} onClose={closeView}
         onSheet={(sheet) => {
@@ -844,7 +890,7 @@ export default function ShopScreen(props: Props) {
     overlay = <CityMap lang={lang} picked={picked} onPick={pick} onClose={closeView}>{recall}</CityMap>;
   else if (view?.kind === "pigeon")
     overlay = (
-      <Window title={t("pigeon")} onClose={closeView} wide station>
+      <Window title={t("pigeon")} onClose={closeView} wide station className="pigeon-window">
         <div className="scroll grow">
           <div className="station">
             <div className="encounter">
@@ -879,7 +925,7 @@ export default function ShopScreen(props: Props) {
     const sheet = s.sheets.find((x) => x.id === view.id);
     if (sheet)
       overlay = (
-        <Window title={sheet.text ? t("typedPaper") : t("drawnPaper")} onClose={closeView} station>
+        <Window title={sheet.text ? t("typedPaper") : t("drawnPaper")} onClose={closeView} station className="sheet-window">
           <div className="scroll grow">
             <div className="station">
               <div className="paper held">
@@ -957,9 +1003,32 @@ export default function ShopScreen(props: Props) {
     open({ kind: "customer", id: c.id });
   };
 
+  const docked = props.layout.desk && mode !== "mingle" && wing >= 92;
+  const queue = mode !== "mingle" && (
+    <section className={cx("card queue", docked && "docked")} style={docked ? ({ "--wing": wing } as React.CSSProperties) : undefined}>
+      <p className="row">
+        <span>{tr("QUEUE", "排隊")} {waiting.length}</span>
+        <span><U text={`${tr("name", "名望")} ${s.rep}`} /></span>
+      </p>
+      <div className="callers scroll">
+        {waiting.map((c, n) => (
+          <button type="button" className={cx("row", "caller")} data-key={n === 0 ? "n" : undefined} key={c.id} onClick={() => { setSide(false); openCustomer(c); }}>
+            <span>{c.name[i]}<small>{c.channel === "phone" ? tr("on the telephone", "來電中") : c.channel === "paper" ? tr("left a slip", "遞了字條") : c.channel === "jimmy" || c.channel === "lang" || c.channel === "khalid" ? tr(`calling ${people.NAMES[c.channel][0]}`, `打給${people.NAMES[c.channel][1]}`) : c === customer ? tr("at the counter", "在櫃台") : tr("waiting", "排隊中")}{c.from ? ` · ${place(c.from).name[i]}` : ""}</small></span>
+            <span className={cx(c !== customer && c.leave - s.minutes <= 45 && "hurry")}>{c === customer ? <U text={`N$ ${c.q.price}`} /> : `${tr("till", "等到")} ${shop.clock(c.leave)}`}</span>
+          </button>
+        ))}
+        {!waiting.length && <p className="center-text">{next ? tr("The shop is quiet.", "店裡很安靜。") : tr("Someone will be along.", "很快就有人來。")}</p>}
+      </div>
+      <div className="row center">
+        <Btn silent data-key="x" onClick={() => { shop.closeShop(world); sfx.paper(); open(null); }}>{tr("CLOSE SHOP", "打烊")}</Btn>
+      </div>
+    </section>
+  );
+  const calling = !side && ((!docked && waiting.length > 0) || unread);
+
   return (
     <PickedText.Provider value={Object.fromEntries(s.picks.map((w) => [w.id, w.text]))}>
-      <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight", side ? "side-open" : "side-shut")}>
+      <div className={cx("game", props.layout.wide ? "wide" : "stack", props.layout.tight && "tight", props.layout.desk && "desk", side ? "side-open" : "side-shut")}>
         <header className="top hud-bar">
           <span className="turn">
             <span>{nadirDate(s.day)[i]}</span>
@@ -967,12 +1036,10 @@ export default function ShopScreen(props: Props) {
             <span className="till"><U text={`N$ ${s.money}`} /></span>
             {mode !== "mingle" && <span className={cx(waiting.length > 2 && "hurry")}>{tr("QUEUE", "排隊")} {waiting.length}</span>}
           </span>
-          <Btn className={cx("side-toggle", !side && (waiting.length > 0 || unread) && "calls")} data-key="b" aria-expanded={side} aria-controls="sidebar" onClick={() => showSide(!side)}>
-            {side ? tr("HIDE PANEL", "收起側欄") : tr("PANEL", "側欄")}
-          </Btn>
+          {props.layout.titled && <h1 className="brand">{t("title")}</h1>}
         </header>
         <div className="board">
-          <main className="stage">
+          <main className="stage" ref={stage}>
             <ShopRoom
               label={tr("Your Lender: walk about with the arrow keys or tap. Library, counter, desks, your lenders and the POSTman upstairs.", "你的知識行：用方向鍵或點按走動。藏書架、櫃台、書桌、知識行員，以及樓上的郵差。")}
               speed={props.settings.walk}
@@ -981,63 +1048,62 @@ export default function ShopScreen(props: Props) {
               onUse={use}
               state={roomState}
             />
-            {ticker}
           </main>
-          {side && (
-            <aside className="side scroll" id="sidebar">
-              {props.layout.titled && <h1 className="brand">{t("title")}</h1>}
-              {mode !== "mingle" && (
-                <section className="card queue">
-                  <p className="row">
-                    <span>{tr("QUEUE", "排隊")} {waiting.length}</span>
-                    <span><U text={`${tr("name", "名望")} ${s.rep}`} /></span>
-                  </p>
-                  {waiting.map((c, n) => (
-                    <button type="button" className={cx("row", "caller")} data-key={n === 0 ? "n" : undefined} key={c.id} onClick={() => openCustomer(c)}>
-                      <span>{c.name[i]}<small>{c.channel === "phone" ? tr("on the telephone", "來電中") : c.channel === "paper" ? tr("left a slip", "遞了字條") : c.channel === "jimmy" || c.channel === "lang" || c.channel === "khalid" ? tr(`calling ${people.NAMES[c.channel][0]}`, `打給${people.NAMES[c.channel][1]}`) : c === customer ? tr("at the counter", "在櫃台") : tr("waiting", "排隊中")}{c.from ? ` · ${place(c.from).name[i]}` : ""}</small></span>
-                      <span className={cx(c !== customer && c.leave - s.minutes <= 45 && "hurry")}>{c === customer ? <U text={`N$ ${c.q.price}`} /> : `${tr("till", "等到")} ${shop.clock(c.leave)}`}</span>
-                    </button>
+          {docked && queue}
+          <div className="map-foot">
+            <div className={cx("caption", !s.ticker && "idle")}>{ticker}</div>
+            <Btn silent className={cx("catalogue-fab", calling && "calls")} data-key="b" aria-expanded={side} aria-controls="sidebar" onClick={() => showSide(!side)}>
+              <Art rows={CATALOGUE_ART} />{side ? tr("SHUT DRAWER", "收起目錄") : tr("CATALOGUE", "目錄櫃")}
+              {!side && !docked && mode !== "mingle" && waiting.length > 0 && <b className="badge">{waiting.length}</b>}
+            </Btn>
+          </div>
+          {side && <div className="scrim" onPointerDown={() => showSide(false)} />}
+          {/* always filed, only sometimes pulled out, so every shortcut key keeps working */}
+          <aside className={cx("side", side && "out")} id="sidebar" aria-label={tr("Card catalogue", "目錄櫃")}>
+            <div className="side-head">
+              <h2>{tr("CARD CATALOGUE", "目錄櫃")}</h2>
+              <span data-nokey><Btn mini aria-label={tr("Shut the drawer", "收起目錄")} onClick={() => showSide(false)}><Icon name="close" /></Btn></span>
+            </div>
+            <div className="side-body scroll">
+              <div className="drawer-col">
+                {!docked && queue}
+                <nav className="stations" aria-label={tr("Stations", "店內設施")}>
+                  {mode === "mingle" && <Btn silent data-key="m" className="team-card" onClick={() => { sfx.open(); open({ kind: "team" }); }}><Icon name="hat" />{tr("TEAM TALK", "全體聊天")}</Btn>}
+                  {stations.filter(([id]) => mode !== "mingle" || (id !== "customer" && id !== "ledger")).map(([id, name, icon]) => (
+                    <Btn silent key={id} data-key={STATION_KEYS[id]} className={cx(id === "customer" && waiting.length > 0 && "calls", id === "pigeon" && unread && "calls")} onClick={() => { setSide(false); walkTo(id); }}>{icon}{name[i]}</Btn>
                   ))}
-                  {!waiting.length && <p className="center-text">{next ? tr("The shop is quiet.", "店裡很安靜。") : tr("Someone will be along.", "很快就有人來。")}</p>}
-                  <div className="row center">
-                    <Btn silent data-key="x" onClick={() => { shop.closeShop(world); sfx.paper(); open(null); }}>{tr("CLOSE SHOP", "打烊")}</Btn>
+                </nav>
+              </div>
+              <div className="drawer-col">
+                <section className="memo">
+                  {memory}
+                  {s.marked.length > 0 && <div className="row center"><Btn silent data-key="f" onClick={forget}>{tr("FORGET", "遺忘")}</Btn></div>}
+                </section>
+                <section className="group">
+                  <h2>{t("inventory")}</h2>
+                  <div className="cells">
+                    {Array.from({ length: shop.SHEETS }, (_, n) => {
+                      const sheet = s.sheets[n];
+                      return (
+                        <div className="cell" key={n}>
+                          {sheet && (
+                            <button type="button" className="item" aria-label={sheet.text ?? t("drawnPaper")} onClick={() => { sfx.paper(); open({ kind: "sheet", id: sheet.id }); }}>
+                              <Art rows={PAPER_ART} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
-              )}
-              <nav className="stations" aria-label={tr("Stations", "店內設施")}>
-                {mode === "mingle" && <Btn silent data-key="m" onClick={() => { sfx.open(); open({ kind: "team" }); if (narrow) showSide(false); }}><Icon name="hat" />{tr("TEAM TALK", "全體聊天")}</Btn>}
-                {stations.filter(([id]) => mode !== "mingle" || (id !== "customer" && id !== "ledger")).map(([id, name, icon]) => (
-                  <Btn silent key={id} data-key={STATION_KEYS[id]} className={cx(id === "customer" && waiting.length > 0 && "calls", id === "pigeon" && unread && "calls")} onClick={() => { if (narrow) showSide(false); walkTo(id); }}>{icon}{name[i]}</Btn>
-                ))}
-              </nav>
-              <section className="memo">
-                {memory}
-                {s.marked.length > 0 && <div className="row center"><Btn silent data-key="f" onClick={forget}>{tr("FORGET", "遺忘")}</Btn></div>}
-              </section>
-              <section className="group">
-                <h2>{t("inventory")}</h2>
-                <div className="cells">
-                  {Array.from({ length: shop.SHEETS }, (_, n) => {
-                    const sheet = s.sheets[n];
-                    return (
-                      <div className="cell" key={n}>
-                        {sheet && (
-                          <button type="button" className="item" aria-label={sheet.text ?? t("drawnPaper")} onClick={() => { sfx.paper(); open({ kind: "sheet", id: sheet.id }); }}>
-                            <Art rows={PAPER_ART} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-              <nav className="row center" data-nokey>
-                <Btn onClick={props.onMenu}><Icon name="home" />{t("menu")}</Btn>
-                <Btn onClick={props.onSetup}><Icon name="gear" />{t("setup")}</Btn>
-                <Btn onClick={restart}><Icon name="again" />{t("restart")}</Btn>
-              </nav>
-            </aside>
-          )}
+                <nav className="row center" data-nokey>
+                  <Btn onClick={props.onMenu}><Icon name="home" />{t("menu")}</Btn>
+                  <Btn onClick={props.onSetup}><Icon name="gear" />{t("setup")}</Btn>
+                  <Btn onClick={restart}><Icon name="again" />{t("restart")}</Btn>
+                </nav>
+              </div>
+            </div>
+          </aside>
         </div>
         {overlay}
         {s.phase === "open" && s.call && !(view && "kind" in view && (view.kind === s.call.key || (view.kind === "customer" && `c${view.id}` === s.call.key))) && (

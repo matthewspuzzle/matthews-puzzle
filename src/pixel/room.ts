@@ -129,6 +129,63 @@ function backdrop(g: G) {
   px(g, 251, 43, 8, 2, "#c9b486");
 }
 
+/** The building beyond the walls of the room, drawn once, so that no screen has bare edges.
+ *  `mx` and `my` are the art pixels showing past each side. */
+export function surround(g: G, mx: number, my: number) {
+  g.setTransform(1, 0, 0, 1, mx, my);
+  const left = -mx, right = W + mx, wide = right - left;
+  px(g, left, -my, wide, H + my * 2, "#2a1b11");
+  // rafters above
+  for (let y = -8; y > -my - 8; y -= 8) { px(g, left, y, wide, 7, "#38251a"); for (let x = left + ((-y * 5) % 43); x < right; x += 43) px(g, x, y, 1, 7, "#24170e"); }
+  px(g, left, 0, wide, 40, "#6d6a4e");
+  for (let x = 3 - Math.ceil(mx / 9 + 1) * 9; x < right; x += 9) px(g, x, 0, 2, 40, "#77735a");
+  px(g, left, 36, wide, 4, "#4a2f1d");
+  px(g, left, 40, wide, 26, "#7d5634");
+  for (let y = 40; y < 66; y += 5) { px(g, left, y, wide, 1, "#5c3d23"); for (let x = left + ((y * 7) % 41); x < right; x += 47) px(g, x, y, 1, 5, "#5c3d23"); }
+  px(g, left, 74, wide, 52, "#c9b795");
+  px(g, left, 108, wide, 18, "#6b4428");
+  px(g, left, 108, wide, 2, "#a37347");
+  px(g, left, 124, wide, 2, "#3b2415");
+  for (let x = left; x < right; x += 20) px(g, x, 111, 16, 12, "#7c5233");
+  const woods = ["#96673c", "#8b5d35", "#9f7044", "#85572f", "#936339"];
+  for (let row = 0, y = 126; y < H + my; row++, y += 8) {
+    for (let x = left - Math.floor(noise(row, 9) * 40), n = 0; x < right; n++) {
+      const len = 34 + Math.floor(noise(row, n) * 40);
+      px(g, x, y, len, 8, woods[Math.floor(noise(n, row + 3) * woods.length)]);
+      px(g, x, y, 1, 8, "#5d3c20");
+      x += len;
+    }
+    px(g, left, y + 7, wide, 1, "#5d3c2088");
+  }
+  // the balcony rail and the beam carry on
+  for (let x = 2 - Math.ceil(mx / 10 + 1) * 10; x < right; x += 10) px(g, x, 54, 2, 12, "#5a3820");
+  px(g, left, 52, wide, 3, "#a37347");
+  px(g, left, 65, wide, 9, "#4a2f1d");
+  px(g, left, 65, wide, 2, "#7a5232");
+  // stock rooms either side: more shelves, windows, pictures and crates
+  const bay = (x: number, n: number) => {
+    if (n % 3 === 1) {
+      px(g, x + 6, 78, 30, 38, "#5a3820"); px(g, x + 9, 81, 24, 16, "#8fbad0"); px(g, x + 9, 97, 24, 16, "#c6dde2"); px(g, x + 20, 81, 2, 32, "#5a3820"); px(g, x + 6, 116, 30, 3, "#a37347");
+      px(g, x + 8, 8, 26, 22, "#4a2f1d"); px(g, x + 10, 10, 22, 18, "#b98d4a"); px(g, x + 12, 12, 18, 14, "#31535c"); px(g, x + 16, 20, 10, 6, "#47693c");
+      // a crate of returns
+      px(g, x + 8, 168, 28, 18, "#7c5233"); px(g, x + 8, 168, 28, 2, "#a37347"); px(g, x + 8, 176, 28, 1, "#4e301c");
+      SPINES.slice(0, 4).forEach((c, i) => px(g, x + 11 + i * 6, 163 + (i % 2) * 2, 5, 6, c));
+    } else {
+      shelves(g, x, 74, 44, 50, n * 29 + 11);
+      shelves(g, x + 4, 6, 36, 32, n * 13 + 5);
+      if (n % 3 === 2) { px(g, x + 14, 236, 16, 12, "#a0563a"); px(g, x + 13, 236, 18, 2, "#b86a48"); for (const [dx, dy] of [[10, 224], [18, 220], [26, 226], [16, 229]]) { px(g, x + dx, dy, 8, 8, "#47693c"); px(g, x + dx + 1, dy, 4, 2, "#66894f"); } }
+    }
+  };
+  for (let n = 0; n * 46 < mx; n++) { bay(-52 - n * 46, n); bay(W + 8 + n * 46, n + 1); }
+  // dimmed, so the room itself is plainly the stage
+  px(g, left, -my, wide, H + my * 2, "#1a0f0888");
+  // the posts and sill that close the room in
+  for (const x of [-5, W]) { px(g, x, -3, 5, H + 6, "#3a2517"); px(g, x + (x < 0 ? 4 : 0), -3, 1, H + 6, "#b98d4a"); }
+  px(g, -5, -3, W + 10, 3, "#3a2517");
+  px(g, -5, H, W + 10, 3, "#3a2517");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 let still: HTMLCanvasElement | null = null;
 export function room(g: G, hour: number, time: number, pigeonsHome: number) {
   if (!still) {
@@ -229,6 +286,13 @@ export const PROPS: { y: number; draw: (g: G, t: number) => void }[] = [
     px(g, x + 36, 188, 8, 3, i ? "#2f6a48" : "#b07a22"); px(g, x + 39, 191, 2, 9, "#b98d4a");
     px(g, x + 21, 199, 10, 3, "#efe4c6"); px(g, x + 22, 198, 10, 1, "#d9cdaa");
   } })),
+  { y: 230, draw: (g) => {
+    // Brother Khalid's own desk: lamp, open notebook and his study pile
+    table(g, 62, 213, 46);
+    px(g, 66, 201, 8, 3, "#2f6a48"); px(g, 69, 204, 2, 9, "#b98d4a"); px(g, 66, 212, 8, 1, "#b98d4a");
+    px(g, 78, 210, 8, 4, "#efe4c6"); px(g, 87, 210, 7, 4, "#e6d8b4"); px(g, 79, 211, 6, 1, "#6a5c48"); px(g, 88, 211, 5, 1, "#6a5c48");
+    ["#6e2a26", "#254b3c", "#22385a", "#8a6a3c"].forEach((c, n) => px(g, 96 + (n % 2), 211 - n * 3, 10, 3, c));
+  } },
   { y: 238, draw: (g) => {
     // the counter: walnut with a marble top, bell, telephone and till
     shadow(g, 118, 237, 124);

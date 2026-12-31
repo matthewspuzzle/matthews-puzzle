@@ -19,9 +19,10 @@ export default function Ledger({ lang, shop: s, onHire, onNext, onClose }: Props
   );
   const standings = [{ name: tr("I'm Feeling Lucky", "好手氣"), rep: s.rep, mine: true }, ...RIVALS.map((id) => ({ name: place(id).name[i], rep: s.rivals[id], mine: false }))].sort((a, b) => b.rep - a.rep);
   return (
-    <Window title={evening ? tr("CLOSING TIME", "打烊時間") : tr("LEDGER", "帳簿")} onClose={onClose}>
+    <Window title={evening ? tr("CLOSING TIME", "打烊時間") : tr("LEDGER", "帳簿")} onClose={onClose} className="ledger-window">
       <div className="scroll grow">
         <div className="station">
+          <div className="ledger-col">
           {evening && s.strikes >= 3 && <p className="card center-text">{tr("The proctor closed your shop early.", "監考員提早關了你的店。")}</p>}
           <article className="card">
             {line(tr("Takings today", "今日收入"), `N$ ${s.today.earned}`)}
@@ -43,7 +44,10 @@ export default function Ledger({ lang, shop: s, onHire, onNext, onClose }: Props
               </div>
             ))}
           </article>
+          </div>
+          <div className="ledger-col">
           <h3 className="center-text">{tr("HIRED HELP", "僱員")}</h3>
+          <div className="hires">
           {WORKERS.filter((w) => s.mode === "easy" || !w.easyOnly).map((w) => {
             const has = s.workers.includes(w.id);
             return (
@@ -58,11 +62,13 @@ export default function Ledger({ lang, shop: s, onHire, onNext, onClose }: Props
               </article>
             );
           })}
+          </div>
           {evening && (
             <div className="row center">
               <Btn big autoFocus onClick={onNext}>{tr("NEXT DAY", "下一天")}</Btn>
             </div>
           )}
+          </div>
         </div>
       </div>
     </Window>

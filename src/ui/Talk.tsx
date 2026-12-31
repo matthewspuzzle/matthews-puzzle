@@ -131,6 +131,10 @@ type Props = {
   busy?: boolean;
   /** A talk among several: shown in full instead of the two cards. */
   lines?: NonNullable<Talk["cur"]>[];
+  /** Everyone round the table, each at a desk of their own. */
+  seats?: { id: string; name: string; body: Body; speaking: boolean; note: string }[];
+  /** Which of them is thinking. */
+  thinker?: string;
 };
 
 export default function TalkWindow(p: Props) {
@@ -144,8 +148,20 @@ export default function TalkWindow(p: Props) {
     deck.current?.querySelector(".card.now")?.scrollIntoView({ block: "nearest" });
   }, [mine, p.busy]);
   return (
-    <Window title={p.title} onClose={p.onClose} wide station className="talk-window">
+    <Window title={p.title} onClose={p.onClose} wide station className={cx("talk-window", p.seats && "team-window")}>
       <div className="talk scroll">
+        {p.seats ? (
+          <ul className="seats">
+            {p.seats.map((s) => (
+              <li key={s.id} className={cx("seat", `by-${s.id}`, s.speaking && "speaking")}>
+                <Portrait body={s.body} label={s.name} />
+                <i className="seat-desk" aria-hidden />
+                <p className="seat-name">{s.name}</p>
+                <p className="seat-note">{s.note}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="talk-who">
           {p.body && <Portrait body={p.body} look={p.look} label={p.name} />}
           <div className="nameplate center-text">
@@ -154,10 +170,12 @@ export default function TalkWindow(p: Props) {
           </div>
           {p.ticket}
         </div>
+        )}
         <div className="talk-main">
           <div className="deck" ref={deck} role="log" aria-live="polite">
+            {p.seats && !p.lines?.length && <p className="center-text dim">{tr("Say something. All three will answer.", "說句話吧，三位都會回應。")}</p>}
             {(p.lines ?? [p.talk?.prev, cur]).map((line, k) => line && (
-              <article key={line.n} className={cx("card", "line", k === (p.lines?.length ?? 2) - 1 ? "now" : "before", line.who, line.paper && "paper")}>
+              <article key={line.n} className={cx("card", "line", k === (p.lines?.length ?? 2) - 1 ? "now" : "before", line.who, p.seats?.find((s) => s.name === line.name?.[i]) && `by-${p.seats.find((s) => s.name === line.name?.[i])!.id}`, line.paper && "paper")}>
                 <p className="line-who">{line.who === "you" ? tr("YOU", "你") : line.name?.[i] ?? p.name}{line.paper ? ` · ${tr("on paper", "紙條")}` : ""}</p>
                 <Words prose keepYears text={localize(line.text[i])} id={`line${line.n}-${i}`} picked={p.picked} onPick={p.onPick} />
                 {line.paper && line.who === "them" && (
@@ -165,7 +183,7 @@ export default function TalkWindow(p: Props) {
                 )}
               </article>
             ))}
-            {p.busy && <p className="thinking" role="status">{p.name} {tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>}
+            {p.busy && <p className="thinking" role="status">{p.thinker ?? p.name} {tr("is thinking", "正在想")}<i>.</i><i>.</i><i>.</i></p>}
           </div>
           {p.closed && p.children}
           {!p.closed && (

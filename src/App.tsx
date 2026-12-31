@@ -58,7 +58,10 @@ function measure() {
   root.setProperty("--cursor", cursor(u));
   setHands(root, u);
   const wide = w / u >= 500 || (w > h * 1.2 && w / u >= 360);
-  return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610 };
+  // a desktop: room to set things side by side instead of one long column
+  const desk = w / u >= 560 && h / u >= 270 && w > h * 1.15;
+  document.documentElement.classList.toggle("desk", desk);
+  return { wide, labels: w / u >= 500, titled: w / u >= 470, tight: !wide || w / u < 610, desk };
 }
 
 export default function App() {
