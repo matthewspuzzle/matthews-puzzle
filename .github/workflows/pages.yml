@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Point the Pages build at the Lucky Proxy (proxy/) without baking a key into dist/.
+          VITE_AI_PROXY_URL: ${{ vars.AI_PROXY_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,13 @@
+{
+  "name": "lucky-proxy",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Tiny Gemini relay for I'm Feeling Lucky — keeps the API key off the static site.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

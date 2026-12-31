@@ -49,11 +49,16 @@ words, Alt+key works while typing, and Ctrl+U takes the last automatic styling
 
 ## Online services
 
-Conversations, drawings, pigeons and invented customers use Google's Gemini API.
-Put the key in `.env.local` as `VITE_GEMINI_API_KEY=...`. The key is compiled into
-`dist/index.html`, where anyone can read it: restrict it, or put a small proxy in
-front of it, before publishing. Without it, or offline, the built-in rules and
-lines stand in. Weather comes from
+Conversations, drawings, pigeons and invented customers use Google's Gemini API
+through the Lucky Proxy in `proxy/` (a tiny Node server, or a Cloudflare
+Worker — see `proxy/README.md`). The browser talks to the proxy and the proxy
+adds the key, so the key never ships in `dist/index.html`. Point a build at the
+proxy with the `AI_PROXY_URL` repository variable (Settings → Secrets and
+variables → Variables → Actions); for local play, run the proxy with
+`GEMINI_API_KEY=...` and set `VITE_AI_PROXY_URL=http://localhost:8787` in
+`.env.local`. A `VITE_GEMINI_API_KEY` in `.env.local` still works for offline
+development, but never publish a build containing it. Without a proxy or a
+key, or offline, the built-in rules and lines stand in. Weather comes from
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use),
 with place search falling back to Nominatim.
 

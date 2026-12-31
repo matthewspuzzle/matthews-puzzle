@@ -5,12 +5,14 @@
 // and every caller has an offline fallback.
 
 const KEY = import.meta.env.VITE_GEMINI_API_KEY ?? "";
+/** Lucky Proxy base URL, e.g. https://your-proxy.onrender.com. Keeps the key off the static site. */
+const PROXY = import.meta.env.VITE_AI_PROXY_URL ?? "";
 
 /** Fastest first; the next is tried when one is busy or has been retired. */
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview"].map((id) => ({ id, readyAt: 0 }));
 
 export const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
-export const hasAI = () => !!KEY && !offline();
+export const hasAI = () => (!!KEY || !!PROXY) && !offline();
 
 export type Turn = { role: "user" | "model"; text: string };
 type Options = {
@@ -26,6 +28,19 @@ type Options = {
 /** The reply, or null if nothing answered in time. Throws only when aborted. */
 export async function generate(system: string, user: string, signal: AbortSignal, { timeout = 8000, temperature = 0.9, json, image, history = [] }: Options = {}): Promise<string | null> {
   if (!hasAI()) return null;
+  if (PROXY) {
+    // The proxy holds the key; the browser never sees it.
+    try {
+      const text = await viaProxy(system, user, signal, { timeout, temperature, json, image, history });
+      if (text) return text;
+    } catch {
+      /* fall through to the direct key, if there is one */
+    }
+    if (!KEY) {
+      if (signal.aborted) throw new Error("aborted");
+      return null;
+    }
+  }
   const parts: object[] = [{ text: user }];
   if (image) parts.push({ inlineData: { mimeType: "image/png", data: image.slice(image.indexOf(",") + 1) } });
   const body = JSON.stringify({
@@ -64,6 +79,31 @@ export async function generate(system: string, user: string, signal: AbortSignal
   }
   if (signal.aborted) throw new Error("aborted");
   return null;
+}
+
+/** Ask the Lucky Proxy; the key stays on the server. Null when it cannot answer. */
+async function viaProxy(system: string, user: string, signal: AbortSignal, { timeout = 8000, temperature = 0.9, json, image, history = [] }: Options): Promise<string | null> {
+  const ctl = new AbortController();
+  const t = window.setTimeout(() => ctl.abort(), timeout * 2);
+  const stop = () => ctl.abort();
+  signal.addEventListener("abort", stop);
+  try {
+    const res = await fetch(`${PROXY.replace(/\/+$/, "")}/api/generate`, {
+      method: "POST",
+      signal: ctl.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system, user, history, image, json: !!json, temperature }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = typeof data?.text === "string" ? data.text.trim() : "";
+    return text || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+    signal.removeEventListener("abort", stop);
+  }
 }
 
 /** A JSON reply, parsed; null if there was none or it could not be read. */
